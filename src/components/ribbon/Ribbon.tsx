@@ -16,6 +16,7 @@ import {
   ArrowRedo24Regular,
   BookOpen24Regular,
   Warning24Regular,
+  ArrowReset24Regular,
   Play24Regular,
   Pause24Regular,
   Stop24Regular,
@@ -39,8 +40,21 @@ export const Ribbon: React.FC = () => {
     setHelpModalOpen,
   } = useUIStore();
 
-  const { components, wires, undo, redo, clearAll } = useCanvasStore();
-  const { simState, isShortCircuit, play, pause, stop, step } = useSimStore();
+  const { components, wires, undo, redo, clearAll, resetToNormal } =
+    useCanvasStore();
+  const {
+    simState,
+    isShortCircuit,
+    faultType,
+    faultElapsedMs,
+    tripDelayMs,
+    tripPending,
+    trippedComponentIds,
+    play,
+    pause,
+    stop,
+    step,
+  } = useSimStore();
 
   const handleNew = () => {
     if (
@@ -53,6 +67,11 @@ export const Ribbon: React.FC = () => {
 
   const handleSave = () => {
     saveProjectJSON("CADrelay_Circuit", components, wires);
+  };
+
+  const handleResetToNormal = () => {
+    resetToNormal();
+    stop();
   };
 
   const handleOpen = async () => {
@@ -121,17 +140,34 @@ export const Ribbon: React.FC = () => {
               Step
             </ToolbarButton>
           </Tooltip>
+          <Tooltip
+            content="Stop simulation and return contacts, coils, and breakers to normal states"
+            relationship="label"
+          >
+            <ToolbarButton
+              className={styles.simButton}
+              icon={<ArrowReset24Regular />}
+              onClick={handleResetToNormal}
+            >
+              Reset to Normal
+            </ToolbarButton>
+          </Tooltip>
 
           <div className={styles.controlSeparator} />
 
-          {isShortCircuit && (
+          {(isShortCircuit || faultType) && (
             <Badge
               appearance="filled"
               color="danger"
               icon={<Warning24Regular />}
               className={styles.faultBadge}
             >
-              SHORT CIRCUIT
+              {faultType === "overload" ? "OVERLOAD" : "SHORT CIRCUIT"}
+              {tripPending
+                ? ` — ${Math.max(0, tripDelayMs - faultElapsedMs).toFixed(0)}ms TO TRIP`
+                : trippedComponentIds.size > 0
+                  ? " — TRIPPED (PATH HIGHLIGHTED)"
+                  : " — NO PROTECTION FOUND"}
             </Badge>
           )}
 

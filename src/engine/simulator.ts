@@ -1,58 +1,89 @@
 import type { CanvasComponent, WireSegment } from "../store/canvasStore";
 import type { TimerStatus } from "../store/simStore";
 import { buildGraph, propagateWires, type NodeKey } from "./graph";
+import {
+  getDefaultLoadCurrent,
+  getDefaultRatedCurrent,
+  isOvercurrentProtection,
+} from "./electricalRatings";
 
 export interface SimResult {
   energizedNodes: Set<NodeKey>;
   energizedCoils: Set<string>;
+  latchedCoils: Set<string>;
   energizedWireIds: Set<string>;
   energizedComponentIds: Set<string>;
   faultWireIds: Set<string>;
   trippedComponentIds: Set<string>;
   activeTimers: Record<string, TimerStatus>;
   shortCircuit: boolean;
+  overloadDetected: boolean;
 }
 
-const trippableTypes = new Set([
-  "CIRCUIT_BREAKER",
-  "THERMAL_OVERLOAD",
-  "FUSE",
-  "FUSE_1P",
-  "FUSE_2P",
-  "FUSE_3P",
-  "FUSE_4P",
-  "OVERLOAD_1P",
-  "OVERLOAD_2P",
-  "OVERLOAD_3P",
-  "FUSE_DISC_1P",
-  "FUSE_DISC_1PN",
-  "FUSE_DISC_2P",
-  "FUSE_DISC_3P",
-  "FUSE_DISC_3PN",
-  "FUSE_DISC_4P",
-  "ISOLATOR_1P",
-  "ISOLATOR_2P",
-  "ISOLATOR_3P",
-  "ISOLATOR_4P",
-  "MCB_1P",
-  "MCB_2P",
-  "MCB_3P",
-  "MCB_4P",
-  "MCCB_1P",
-  "MCCB_2P",
-  "MCCB_3P",
-  "MCCB_4P",
-  "MAG_CB_1P",
-  "MAG_CB_2P",
-  "MAG_CB_3P",
-  "MAG_CB_4P",
-  "RCD_2P",
-  "RCD_4P",
-  "RCBO_1PN",
-  "RCBO_2P",
-  "RCBO_3P",
-  "RCBO_4P",
-]);
+const normalizeCoilTag = (tag: string) => tag.trim().toUpperCase();
+
+function traceShortestWireFaultPath(
+  graph: ReturnType<typeof buildGraph>,
+  energizedComponentIds: Set<string>,
+): Set<string> {
+  const previous = new Map<NodeKey, NodeKey | null>();
+  const previousWireIds = new Map<NodeKey, Set<string>>();
+  const energizedComponentEdges = new Map<
+    NodeKey,
+    Array<{ node: NodeKey; id: string }>
+  >();
+  const addComponentEdge = (from: NodeKey, to: NodeKey, id: string) => {
+    const edges = energizedComponentEdges.get(from) ?? [];
+    edges.push({ node: to, id });
+    energizedComponentEdges.set(from, edges);
+  };
+  for (const edge of graph.componentEdges) {
+    if (edge.isLoad || !energizedComponentIds.has(edge.id)) continue;
+    addComponentEdge(edge.from, edge.to, edge.id);
+    addComponentEdge(edge.to, edge.from, edge.id);
+  }
+
+  const queue: NodeKey[] = [];
+  for (const source of graph.liveNodes) {
+    if (!previous.has(source)) {
+      previous.set(source, null);
+      queue.push(source);
+    }
+  }
+
+  let faultNode: NodeKey | undefined;
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const node = queue[cursor];
+    if (graph.neutralNodes.has(node)) {
+      faultNode = node;
+      break;
+    }
+    const visit = (neighbor: NodeKey, wireIds: Set<string>) => {
+      if (previous.has(neighbor)) return;
+      previous.set(neighbor, node);
+      previousWireIds.set(neighbor, wireIds);
+      queue.push(neighbor);
+    };
+    for (const neighbor of graph.wireEdges.get(node) ?? []) {
+      const [a, b] = [node, neighbor].sort();
+      visit(neighbor, graph.wireEdgeIds.get(`${a}|${b}`) ?? new Set());
+    }
+    for (const edge of energizedComponentEdges.get(node) ?? []) {
+      visit(edge.node, new Set());
+    }
+  }
+
+  if (!faultNode) return new Set();
+  const wireIds = new Set<string>();
+  let node = faultNode;
+  while (previous.get(node) !== null) {
+    const parent = previous.get(node);
+    if (!parent) break;
+    for (const id of previousWireIds.get(node) ?? []) wireIds.add(id);
+    node = parent;
+  }
+  return wireIds;
+}
 
 export function runSimulation(
   components: CanvasComponent[],
@@ -60,6 +91,7 @@ export function runSimulation(
   pressedButtons: Set<string>,
   toggledSwitches: Set<string>,
   prevEnergizedCoils: Set<string>,
+  prevLatchedCoils: Set<string>,
   prevTimers: Record<string, TimerStatus>,
   deltaMs: number,
 ): SimResult {
@@ -68,19 +100,25 @@ export function runSimulation(
   // Seed neutral nodes
   const neutralReachable = propagateWires(graph.neutralNodes, graph.wireEdges);
 
-  // Latched coils carry forward
-  const latchedCoils = new Set<string>();
-  for (const tag of prevEnergizedCoils) {
-    const hasReset = components.some(
-      (c) =>
-        c.type === "COIL_RESET" &&
-        c.label === tag &&
-        prevEnergizedCoils.has(tag),
-    );
-    if (!hasReset) latchedCoils.add(tag);
-  }
-
-  const energizedCoils = new Set<string>(latchedCoils);
+  // Only set coils carry state between simulation scans. Standard contactor
+  // coils use the previous scan as an initial contact state, then drop out if
+  // no energized feed is found during this scan.
+  const setCoilTags = new Set(
+    components
+      .filter((comp) => comp.type === "COIL_SET")
+      .map((comp) => normalizeCoilTag(comp.label)),
+  );
+  const latchedCoils = new Set(
+    [...prevLatchedCoils]
+      .map(normalizeCoilTag)
+      .filter((tag) => setCoilTags.has(tag)),
+  );
+  const energizedCoils = new Set<string>([
+    ...[...prevEnergizedCoils].map(normalizeCoilTag),
+    ...latchedCoils,
+  ]);
+  const poweredCoilTags = new Set<string>();
+  const resetCoilTags = new Set<string>();
   const energizedComponentIds = new Set<string>();
   const activeTimers: Record<string, TimerStatus> = { ...prevTimers };
 
@@ -89,6 +127,7 @@ export function runSimulation(
   let shortCircuit = false;
   const faultWireIds = new Set<string>();
   const trippedComponentIds = new Set<string>();
+  let overloadDetected = false;
 
   // Scan passes for relay logic convergence
   let changed = true;
@@ -124,8 +163,10 @@ export function runSimulation(
         const allLive = terminals.every((t) => liveReachable.has(t.key));
         if (allLive) {
           energizedComponentIds.add(id);
-          if (!energizedCoils.has(comp.label)) {
-            energizedCoils.add(comp.label);
+          const coilTag = normalizeCoilTag(comp.label);
+          poweredCoilTags.add(coilTag);
+          if (!energizedCoils.has(coilTag)) {
+            energizedCoils.add(coilTag);
             changed = true;
           }
         }
@@ -258,11 +299,11 @@ export function runSimulation(
         case "CONTACTOR_2P":
         case "CONTACTOR_3P":
         case "CONTACTOR_4P":
-          passes = energizedCoils.has(comp.label);
+          passes = energizedCoils.has(normalizeCoilTag(comp.label));
           break;
 
         case "NC_CONTACT":
-          passes = !energizedCoils.has(comp.label);
+          passes = !energizedCoils.has(normalizeCoilTag(comp.label));
           break;
 
         case "TIMER_NO_CONTACT": {
@@ -295,14 +336,32 @@ export function runSimulation(
           if (returnOk) {
             energizedComponentIds.add(id);
 
-            if (comp.type === "COIL" || comp.type === "COIL_SET") {
-              if (!energizedCoils.has(comp.label)) {
-                energizedCoils.add(comp.label);
+            if (comp.type === "COIL") {
+              const coilTag = normalizeCoilTag(comp.label);
+              poweredCoilTags.add(coilTag);
+              if (!energizedCoils.has(coilTag)) {
+                energizedCoils.add(coilTag);
                 changed = true;
               }
+            } else if (comp.type === "COIL_SET") {
+              const coilTag = normalizeCoilTag(comp.label);
+              if (!resetCoilTags.has(coilTag)) {
+                poweredCoilTags.add(coilTag);
+                if (!latchedCoils.has(coilTag)) {
+                  latchedCoils.add(coilTag);
+                  changed = true;
+                }
+                if (!energizedCoils.has(coilTag)) {
+                  energizedCoils.add(coilTag);
+                  changed = true;
+                }
+              }
             } else if (comp.type === "COIL_RESET") {
-              if (energizedCoils.has(comp.label)) {
-                energizedCoils.delete(comp.label);
+              const coilTag = normalizeCoilTag(comp.label);
+              resetCoilTags.add(coilTag);
+              if (latchedCoils.delete(coilTag)) changed = true;
+              if (energizedCoils.has(coilTag)) {
+                energizedCoils.delete(coilTag);
                 changed = true;
               }
             } else if (comp.type === "TIMER_TON") {
@@ -357,14 +416,6 @@ export function runSimulation(
             (liveReachable.has(to) && neutralReachable.has(from))
           ) {
             shortCircuit = true;
-            if (trippableTypes.has(comp.type)) {
-              trippedComponentIds.add(comp.id);
-            }
-            for (const [wireId, [a, b]] of graph.wireNodeMap) {
-              if (liveReachable.has(a) || liveReachable.has(b)) {
-                faultWireIds.add(wireId);
-              }
-            }
           }
         }
       }
@@ -376,6 +427,75 @@ export function runSimulation(
       if (!liveReachable.has(n)) {
         liveReachable.add(n);
         changed = true;
+      }
+    }
+  }
+
+  const coilDriverTags = new Set([
+    ...[...prevEnergizedCoils].map(normalizeCoilTag),
+    ...components
+      .filter(
+        (comp) =>
+          comp.type === "COIL" ||
+          comp.type === "COIL_SET" ||
+          comp.type === "PHASE_FAILURE",
+      )
+      .map((comp) => normalizeCoilTag(comp.label)),
+  ]);
+  for (const tag of coilDriverTags) {
+    if (!latchedCoils.has(tag) && !poweredCoilTags.has(tag)) {
+      energizedCoils.delete(tag);
+    }
+  }
+
+  // A direct wire-to-wire connection can short live to neutral without
+  // passing through a component edge, so detect overlap after propagation.
+  for (const node of liveReachable) {
+    if (neutralReachable.has(node)) {
+      shortCircuit = true;
+      break;
+    }
+  }
+
+  if (shortCircuit) {
+    const tracedPath = traceShortestWireFaultPath(graph, energizedComponentIds);
+    if (tracedPath.size > 0) {
+      for (const wireId of tracedPath) faultWireIds.add(wireId);
+    } else {
+      // Component-mediated faults may not have a wire-only path to trace.
+      for (const [wireId, [a, b]] of graph.wireNodeMap) {
+        if (liveReachable.has(a) || liveReachable.has(b)) {
+          faultWireIds.add(wireId);
+        }
+      }
+    }
+    for (const comp of components) {
+      if (
+        isOvercurrentProtection(comp.type) &&
+        energizedComponentIds.has(comp.id)
+      ) {
+        trippedComponentIds.add(comp.id);
+      }
+    }
+  }
+
+  // Current is an editable, simplified estimate. Summing energized loads
+  // allows thermal overload behavior without pretending to solve analog circuits.
+  const estimatedLoadCurrent = components.reduce((total, comp) => {
+    if (!energizedComponentIds.has(comp.id)) return total;
+    return total + (comp.loadCurrentAmps ?? getDefaultLoadCurrent(comp.type));
+  }, 0);
+
+  if (estimatedLoadCurrent > 0) {
+    for (const comp of components) {
+      if (
+        isOvercurrentProtection(comp.type) &&
+        energizedComponentIds.has(comp.id) &&
+        estimatedLoadCurrent >
+          (comp.ratedCurrentAmps ?? getDefaultRatedCurrent(comp.type))
+      ) {
+        trippedComponentIds.add(comp.id);
+        overloadDetected = true;
       }
     }
   }
@@ -408,11 +528,13 @@ export function runSimulation(
   return {
     energizedNodes: liveReachable,
     energizedCoils,
+    latchedCoils,
     energizedWireIds,
     energizedComponentIds,
     faultWireIds,
     trippedComponentIds,
     activeTimers,
     shortCircuit,
+    overloadDetected,
   };
 }

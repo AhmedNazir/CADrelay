@@ -4,11 +4,12 @@ import { useCanvasStore } from "../store/canvasStore";
 import { runSimulation } from "../engine/simulator";
 
 export function useSimulation() {
-  const { simState, speed } = useSimStore();
+  const { simState, speed, tripDelayMs } = useSimStore();
   const prevCoilsRef = useRef<Set<string>>(new Set());
+  const prevLatchedCoilsRef = useRef<Set<string>>(new Set());
   const prevTimersRef = useRef<Record<string, any>>({});
   const lastTimeRef = useRef<number>(performance.now());
-  const prevFaultRef = useRef(false);
+  const prevShortCircuitRef = useRef(false);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   const playTripSound = () => {
@@ -16,6 +17,9 @@ export function useSimulation() {
       const AudioCtor = window.AudioContext;
       const context = audioContextRef.current ?? new AudioCtor();
       audioContextRef.current = context;
+      if (context.state === "suspended") {
+        void context.resume().catch(() => undefined);
+      }
 
       const oscillator = context.createOscillator();
       const gain = context.createGain();
@@ -40,7 +44,13 @@ export function useSimulation() {
   useEffect(() => {
     if (simState === "stopped") {
       prevCoilsRef.current = new Set();
+      prevLatchedCoilsRef.current = new Set();
       prevTimersRef.current = {};
+      const { pressedButtons, setButtonState } = useCanvasStore.getState();
+      for (const componentId of pressedButtons) {
+        setButtonState(componentId, false);
+      }
+      prevShortCircuitRef.current = false;
       useSimStore.getState().clearSimState();
       return;
     }
@@ -65,23 +75,48 @@ export function useSimulation() {
         pressedButtons,
         toggledSwitches,
         prevCoilsRef.current,
+        prevLatchedCoilsRef.current,
         prevTimersRef.current,
         deltaMs,
       );
 
       prevCoilsRef.current = result.energizedCoils;
+      prevLatchedCoilsRef.current = result.latchedCoils;
       prevTimersRef.current = result.activeTimers;
 
       const store = useSimStore.getState();
       store.setEnergizedWires(result.energizedWireIds);
-      store.setFaultWireIds(result.faultWireIds);
-      store.setTrippedComponentIds(result.trippedComponentIds);
       store.setEnergizedCoils(result.energizedCoils);
       store.setEnergizedComponents(result.energizedComponentIds);
       store.setActiveTimers(result.activeTimers);
       store.setShortCircuit(result.shortCircuit);
 
-      if (result.shortCircuit) {
+      if (result.shortCircuit && !prevShortCircuitRef.current) {
+        playTripSound();
+      }
+      prevShortCircuitRef.current = result.shortCircuit;
+
+      const faultPresent = result.trippedComponentIds.size > 0;
+      const currentSimState = useSimStore.getState();
+      if (faultPresent) {
+        const elapsedMs = Math.min(
+          tripDelayMs,
+          currentSimState.faultElapsedMs + deltaMs,
+        );
+        const tripReady = elapsedMs >= tripDelayMs;
+        store.setFaultProgress(elapsedMs, !tripReady);
+        store.setFaultType(
+          result.shortCircuit
+            ? "short"
+            : result.overloadDetected
+              ? "overload"
+              : currentSimState.faultType,
+        );
+        store.setFaultWireIds(result.faultWireIds);
+
+        if (tripReady) {
+          store.setTrippedComponentIds(result.trippedComponentIds);
+        }
         const { components } = useCanvasStore.getState();
         const openWhenToggled = new Set([
           "CIRCUIT_BREAKER",
@@ -95,33 +130,32 @@ export function useSimulation() {
           "OVERLOAD_2P",
           "OVERLOAD_3P",
         ]);
-        for (const componentId of result.trippedComponentIds) {
-          const comp = components.find((item) => item.id === componentId);
-          useCanvasStore
-            .getState()
-            .setSwitchState(
-              componentId,
-              comp ? !openWhenToggled.has(comp.type) : false,
-            );
-          if (comp && openWhenToggled.has(comp.type)) {
-            useCanvasStore.setState((state) => {
-              const next = new Set(state.toggledSwitches);
-              next.add(comp.id);
-              return { toggledSwitches: next };
-            });
+        if (tripReady) {
+          for (const componentId of result.trippedComponentIds) {
+            const comp = components.find((item) => item.id === componentId);
+            if (comp) {
+              // Legacy breakers are closed by default and open when toggled;
+              // newer multi-pole devices are closed only when toggled on.
+              useCanvasStore
+                .getState()
+                .setSwitchState(componentId, openWhenToggled.has(comp.type));
+            }
           }
         }
-        if (!prevFaultRef.current) {
-          playTripSound();
-        }
-        prevFaultRef.current = true;
       } else {
-        prevFaultRef.current = false;
+        store.setFaultProgress(0, false);
+        if (result.shortCircuit) {
+          store.setFaultType("short");
+          store.setFaultWireIds(result.faultWireIds);
+        } else if (currentSimState.trippedComponentIds.size === 0) {
+          store.setFaultType(null);
+          store.setFaultWireIds(new Set());
+        }
       }
     };
 
     tick();
     const interval = setInterval(tick, Math.max(20, speed));
     return () => clearInterval(interval);
-  }, [simState, speed]);
+  }, [simState, speed, tripDelayMs]);
 }

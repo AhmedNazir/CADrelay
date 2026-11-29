@@ -12,6 +12,10 @@ export interface TimerStatus {
 interface SimStore {
   simState: SimState;
   speed: number;
+  tripDelayMs: number;
+  faultElapsedMs: number;
+  tripPending: boolean;
+  faultType: "short" | "overload" | null;
   isShortCircuit: boolean;
   energizedWires: Set<string>;
   energizedCoils: Set<string>;
@@ -25,9 +29,13 @@ interface SimStore {
   stop: () => void;
   step: () => void;
   setSpeed: (ms: number) => void;
+  setTripDelayMs: (ms: number) => void; // Allow delays up to 10 seconds
+  setFaultProgress: (elapsedMs: number, pending: boolean) => void;
+  setFaultType: (type: "short" | "overload" | null) => void;
   setShortCircuit: (sc: boolean) => void;
   setFaultWireIds: (ids: Set<string>) => void;
   setTrippedComponentIds: (ids: Set<string>) => void;
+  clearTrippedComponent: (id: string) => void;
   setEnergizedWires: (ids: Set<string>) => void;
   setEnergizedCoils: (ids: Set<string>) => void;
   setEnergizedComponents: (ids: Set<string>) => void;
@@ -38,6 +46,10 @@ interface SimStore {
 export const useSimStore = create<SimStore>((set) => ({
   simState: "stopped",
   speed: 100,
+  tripDelayMs: 3000,
+  faultElapsedMs: 0,
+  tripPending: false,
+  faultType: null,
   isShortCircuit: false,
   energizedWires: new Set(),
   energizedCoils: new Set(),
@@ -60,6 +72,9 @@ export const useSimStore = create<SimStore>((set) => ({
     set({
       simState: "stopped",
       isShortCircuit: false,
+      faultElapsedMs: 0,
+      tripPending: false,
+      faultType: null,
       energizedWires: new Set(),
       energizedCoils: new Set(),
       energizedComponents: new Set(),
@@ -69,9 +84,29 @@ export const useSimStore = create<SimStore>((set) => ({
     }),
   step: () => set({ simState: "paused" }),
   setSpeed: (ms) => set({ speed: Math.max(30, Math.min(2000, ms)) }),
+  setTripDelayMs: (ms) =>
+    set({ tripDelayMs: Math.max(0, Math.min(10000, ms)) }),
+  setFaultProgress: (elapsedMs, pending) =>
+    set({ faultElapsedMs: elapsedMs, tripPending: pending }),
+  setFaultType: (type) => set({ faultType: type }),
   setShortCircuit: (sc) => set({ isShortCircuit: sc }),
   setFaultWireIds: (ids) => set({ faultWireIds: ids }),
-  setTrippedComponentIds: (ids) => set({ trippedComponentIds: ids }),
+  setTrippedComponentIds: (ids) =>
+    set((state) => ({
+      trippedComponentIds: new Set([...state.trippedComponentIds, ...ids]),
+    })),
+  clearTrippedComponent: (id) =>
+    set((state) => {
+      const next = new Set(state.trippedComponentIds);
+      next.delete(id);
+      return next.size === 0
+        ? {
+            trippedComponentIds: next,
+            faultWireIds: new Set(),
+            faultType: null,
+          }
+        : { trippedComponentIds: next };
+    }),
   setEnergizedWires: (ids) => set({ energizedWires: ids }),
   setEnergizedCoils: (ids) => set({ energizedCoils: ids }),
   setEnergizedComponents: (ids) => set({ energizedComponents: ids }),
@@ -79,6 +114,9 @@ export const useSimStore = create<SimStore>((set) => ({
   clearSimState: () =>
     set({
       isShortCircuit: false,
+      faultElapsedMs: 0,
+      tripPending: false,
+      faultType: null,
       energizedWires: new Set(),
       energizedCoils: new Set(),
       energizedComponents: new Set(),

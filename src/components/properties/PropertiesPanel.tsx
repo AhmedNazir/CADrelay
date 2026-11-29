@@ -18,6 +18,11 @@ import {
 } from "@fluentui/react-icons";
 import { useCanvasStore, type RotationAngle } from "../../store/canvasStore";
 import { getProtectionPoleXs } from "../../engine/graph";
+import {
+  getDefaultLoadCurrent,
+  getDefaultRatedCurrent,
+  isOvercurrentProtection as isOvercurrentProtectionType,
+} from "../../engine/electricalRatings";
 import { getTagSuggestions } from "../../utils/componentTags";
 import { useUIStore } from "../../store/uiStore";
 import { useSimStore } from "../../store/simStore";
@@ -206,7 +211,7 @@ export const PropertiesPanel: React.FC = () => {
     removeSelected,
     rotateSelected,
     mirrorSelected,
-    toggleButton,
+    setButtonState,
     toggleSwitch,
   } = useCanvasStore();
 
@@ -223,7 +228,12 @@ export const PropertiesPanel: React.FC = () => {
     energizedComponents,
     activeTimers,
     isShortCircuit,
+    faultType,
+    faultElapsedMs,
+    tripDelayMs,
+    tripPending,
     trippedComponentIds,
+    clearTrippedComponent,
   } = useSimStore();
 
   const selId = selectedIds[0];
@@ -233,14 +243,30 @@ export const PropertiesPanel: React.FC = () => {
   const [label, setLabel] = useState("");
   const [itemName, setItemName] = useState("");
   const [timerDelay, setTimerDelay] = useState(2000);
+  const [ratedCurrentAmps, setRatedCurrentAmps] = useState(16);
+  const [loadCurrentAmps, setLoadCurrentAmps] = useState(0.1);
 
   useEffect(() => {
     if (comp) {
       setLabel(comp.label ?? "");
       setItemName(comp.name ?? "");
       setTimerDelay(comp.timerDelay ?? 2000);
+      setRatedCurrentAmps(
+        comp.ratedCurrentAmps ?? getDefaultRatedCurrent(comp.type),
+      );
+      setLoadCurrentAmps(
+        comp.loadCurrentAmps ?? getDefaultLoadCurrent(comp.type),
+      );
     }
-  }, [selId, comp?.label, comp?.name, comp?.timerDelay]);
+  }, [
+    selId,
+    comp?.label,
+    comp?.name,
+    comp?.timerDelay,
+    comp?.type,
+    comp?.ratedCurrentAmps,
+    comp?.loadCurrentAmps,
+  ]);
 
   const isContact =
     comp?.type === "NO_CONTACT" ||
@@ -262,6 +288,7 @@ export const PropertiesPanel: React.FC = () => {
     Boolean(comp && getProtectionPoleXs(comp.type));
 
   const isAuxiliary = isContact || comp?.type === "THERMAL_OVERLOAD";
+  const actuatorControlsLocked = isShortCircuit && tripPending;
   const availableTags = comp ? getTagSuggestions(comp.type, components) : [];
 
   if (!comp && !wire) {
@@ -436,9 +463,20 @@ export const PropertiesPanel: React.FC = () => {
                     : "OFF / DE-ENERGIZED"}
               </Badge>
             </div>
-            {isShortCircuit && (
+            {(isShortCircuit || faultType) && (
               <Text size={100} style={{ color: "#d32f2f" }}>
-                Short-circuit fault detected
+                {faultType === "overload"
+                  ? "Overload detected"
+                  : "Short-circuit detected"}
+                {tripPending
+                  ? ` — protection trips in ${Math.max(0, tripDelayMs - faultElapsedMs).toFixed(0)} ms`
+                  : " — inspect the red fault path"}
+              </Text>
+            )}
+            {actuatorControlsLocked && (
+              <Text size={100} style={{ color: "#d32f2f" }}>
+                Actuator controls are locked until the {tripDelayMs} ms trip
+                completes.
               </Text>
             )}
           </div>
@@ -605,6 +643,63 @@ export const PropertiesPanel: React.FC = () => {
           </div>
         )}
 
+        {comp && isOvercurrentProtectionType(comp.type) && (
+          <div className={styles.fieldGroup}>
+            <Label size="small" weight="semibold">
+              Overcurrent Trip Rating (A)
+            </Label>
+            <SpinButton
+              size="small"
+              min={0.1}
+              max={10000}
+              step={1}
+              precision={1}
+              value={ratedCurrentAmps}
+              onChange={(_, d) => {
+                const value =
+                  typeof d.value === "number"
+                    ? d.value
+                    : Number(d.displayValue ?? ratedCurrentAmps);
+                if (!Number.isFinite(value) || value <= 0) return;
+                setRatedCurrentAmps(value);
+                updateComponent(comp.id, { ratedCurrentAmps: value });
+              }}
+            />
+            <Text size={100} style={{ opacity: 0.65 }}>
+              Trips on a short circuit or when estimated active load exceeds
+              this value.
+            </Text>
+          </div>
+        )}
+
+        {comp && getDefaultLoadCurrent(comp.type) > 0 && (
+          <div className={styles.fieldGroup}>
+            <Label size="small" weight="semibold">
+              Estimated Load Current (A)
+            </Label>
+            <SpinButton
+              size="small"
+              min={0}
+              max={10000}
+              step={0.5}
+              precision={1}
+              value={loadCurrentAmps}
+              onChange={(_, d) => {
+                const value =
+                  typeof d.value === "number"
+                    ? d.value
+                    : Number(d.displayValue ?? loadCurrentAmps);
+                if (!Number.isFinite(value) || value < 0) return;
+                setLoadCurrentAmps(value);
+                updateComponent(comp.id, { loadCurrentAmps: value });
+              }}
+            />
+            <Text size={100} style={{ opacity: 0.65 }}>
+              Simulation estimate only; active load currents are summed.
+            </Text>
+          </div>
+        )}
+
         {/* Lamp Color Selector */}
         {isLamp && (
           <div className={styles.fieldGroup}>
@@ -634,10 +729,22 @@ export const PropertiesPanel: React.FC = () => {
             {isPushbutton && (
               <Button
                 size="small"
+                disabled={actuatorControlsLocked}
                 appearance={
                   pressedButtons.has(comp!.id) ? "primary" : "secondary"
                 }
-                onClick={() => toggleButton(comp!.id)}
+                onClick={(event) => {
+                  if (event.detail === 0) {
+                    setButtonState(comp!.id, true);
+                    window.setTimeout(
+                      () => setButtonState(comp!.id, false),
+                      120,
+                    );
+                  }
+                }}
+                onPointerDown={() => setButtonState(comp!.id, true)}
+                onPointerUp={() => setButtonState(comp!.id, false)}
+                onPointerLeave={() => setButtonState(comp!.id, false)}
               >
                 {pressedButtons.has(comp!.id)
                   ? "Release Button"
@@ -647,10 +754,16 @@ export const PropertiesPanel: React.FC = () => {
             {isSwitch && (
               <Button
                 size="small"
+                disabled={actuatorControlsLocked}
                 appearance={
                   toggledSwitches.has(comp!.id) ? "primary" : "secondary"
                 }
-                onClick={() => toggleSwitch(comp!.id)}
+                onClick={() => {
+                  toggleSwitch(comp!.id);
+                  if (trippedComponentIds.has(comp!.id)) {
+                    clearTrippedComponent(comp!.id);
+                  }
+                }}
               >
                 {toggledSwitches.has(comp!.id)
                   ? "Toggle / Reset (ON)"

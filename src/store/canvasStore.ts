@@ -112,6 +112,8 @@ export interface CanvasComponent {
   flipX?: boolean;
   flipY?: boolean;
   timerDelay?: number; // ms for timers
+  ratedCurrentAmps?: number; // trip threshold for overcurrent protection
+  loadCurrentAmps?: number; // estimated current drawn by a load
   color?: string; // e.g. for lamps (#00e676, #f44336, #ffb300, #2196f3)
   state?: boolean; // switch or toggle state
 }
@@ -168,10 +170,10 @@ interface CanvasState {
   updateWire: (id: string, updates: Partial<WireSegment>) => void;
   updateWires: (ids: string[], updates: Partial<WireSegment>) => void;
   setSelected: (ids: string[]) => void;
-  toggleButton: (id: string) => void;
   setButtonState: (id: string, pressed: boolean) => void;
   setSwitchState: (id: string, closed: boolean) => void;
   toggleSwitch: (id: string) => void;
+  resetToNormal: () => void;
   rotateSelected: () => void;
   mirrorSelected: (axis: "x" | "y") => void;
   duplicateSelected: () => void;
@@ -458,13 +460,6 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   setSelected: (ids) => set({ selectedIds: ids }),
 
-  toggleButton: (id) =>
-    set((s) => {
-      const next = new Set(s.pressedButtons);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return { pressedButtons: next };
-    }),
-
   setButtonState: (id, pressed) =>
     set((s) => {
       const next = new Set(s.pressedButtons);
@@ -486,6 +481,18 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       next.has(id) ? next.delete(id) : next.add(id);
       return { toggledSwitches: next };
     }),
+
+  resetToNormal: () =>
+    set((state) => ({
+      pressedButtons: new Set(),
+      // The legacy breaker uses `true` to represent open; modern multi-pole
+      // breakers and switches are open when absent from this set.
+      toggledSwitches: new Set(
+        state.components
+          .filter((component) => component.type === "CIRCUIT_BREAKER")
+          .map((component) => component.id),
+      ),
+    })),
 
   rotateSelected: () => {
     const { selectedIds, components, wires } = get();

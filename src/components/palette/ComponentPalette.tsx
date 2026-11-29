@@ -7,12 +7,18 @@ import type { ComponentType } from "../../store/canvasStore";
 import { ProtectionIcon } from "../symbols/ProtectionIcons";
 import styles from "./ComponentPalette.module.css";
 
-interface PaletteItem {
+export interface PaletteItem {
   type: ComponentType;
   label: string;
   symbol: string;
   color?: string;
   desc: string;
+}
+
+export interface PaletteCategory {
+  title: string;
+  items: PaletteItem[];
+  isGrid?: boolean;
 }
 
 const PROTECTION_ITEMS: PaletteItem[] = [
@@ -209,322 +215,347 @@ const PROTECTION_ITEMS: PaletteItem[] = [
   { type: "RCBO_4P", label: "RCBO 4P", symbol: "RCBO4", desc: "RCBO 4P" },
 ];
 
-const CATEGORIES: { title: string; items: PaletteItem[]; isGrid?: boolean }[] =
-  [
-    {
-      title: "⚡ Power Sources",
-      items: [
-        {
-          type: "POWER_DC_POS",
-          label: "DC Positive (+)",
-          symbol: "| +",
-          color: "#e91e63",
-          desc: "DC Positive Supply (+)",
-        },
-        {
-          type: "POWER_DC_NEG",
-          label: "DC Negative (-)",
-          symbol: "- |",
-          color: "#37474f",
-          desc: "DC Negative Return (-)",
-        },
-        {
-          type: "POWER_DC_PE",
-          label: "DC Earthing",
-          symbol: "⏚ DC",
-          color: "#546e7a",
-          desc: "DC Ground / Chassis Earth",
-        },
-        {
-          type: "DC_BATTERY",
-          label: "DC Battery",
-          symbol: "🔋 +|-",
-          color: "#e91e63",
-          desc: "DC Battery Source (+ / -)",
-        },
-        {
-          type: "POWER_RAIL_L1",
-          label: "AC L1",
-          symbol: "| L1",
-          color: "#d32f2f",
-          desc: "AC Phase 1 (L1)",
-        },
-        {
-          type: "POWER_RAIL_L2",
-          label: "AC L2",
-          symbol: "| L2",
-          color: "#ef6c00",
-          desc: "AC Phase 2 (L2)",
-        },
-        {
-          type: "POWER_RAIL_L3",
-          label: "AC L3",
-          symbol: "| L3",
-          color: "#6a1b9a",
-          desc: "AC Phase 3 (L3)",
-        },
-        {
-          type: "POWER_AC_N",
-          label: "AC Neutral",
-          symbol: "N |",
-          color: "#1565c0",
-          desc: "AC Neutral (N)",
-        },
-        {
-          type: "POWER_RAIL_PE",
-          label: "AC Earthing PE",
-          symbol: "⏚ PE",
-          color: "#388e3c",
-          desc: "AC Protective Earth (PE)",
-        },
-        {
-          type: "POWER_AC_1P_N",
-          label: "AC 1-Ph + N",
-          symbol: "1~+N",
-          color: "#d32f2f",
-          desc: "AC 1 Phase + Neutral (L1, N)",
-        },
-        {
-          type: "POWER_AC_3P",
-          label: "AC 3-Ph L1-L2-L3",
-          symbol: "3~",
-          color: "#6a1b9a",
-          desc: "AC 3 Phase (L1, L2, L3)",
-        },
-        {
-          type: "POWER_AC_3P_N",
-          label: "AC 3-Ph + N",
-          symbol: "3~+N",
-          color: "#6a1b9a",
-          desc: "AC 3 Phase + Neutral (L1, L2, L3, N)",
-        },
-        {
-          type: "POWER_AC_3P_N_PE",
-          label: "AC 3-Ph + N + PE",
-          symbol: "3~NPE",
-          color: "#388e3c",
-          desc: "AC 3 Phase + Neutral + Earthing",
-        },
-        {
-          type: "INVERTER_1P",
-          label: "Inverter DC→AC 1~",
-          symbol: "=/1~",
-          color: "#0078d4",
-          desc: "Inverter DC to AC Single Phase",
-        },
-        {
-          type: "INVERTER_3P",
-          label: "Inverter DC→AC 3~",
-          symbol: "=/3~",
-          color: "#0078d4",
-          desc: "Inverter DC to AC 3 Phase",
-        },
-        {
-          type: "GENERATOR_3P",
-          label: "Generator 3~ (C1-C2)",
-          symbol: "⒢ 3~",
-          color: "#d97706",
-          desc: "3-Phase Generator with C1-C2 Auto-Start",
-        },
-      ],
-    },
-    {
-      title: "🛡️ Protections",
-      items: PROTECTION_ITEMS,
-      isGrid: true,
-    },
-    {
-      title: "🔘 Pushbuttons & Switches",
-      items: [
-        {
-          type: "PUSHBUTTON_NO",
-          label: "PB Start (NO)",
-          symbol: "⊙ NO",
-          desc: "Normally Open Pushbutton",
-        },
-        {
-          type: "PUSHBUTTON_NC",
-          label: "PB Stop (NC)",
-          symbol: "⊗ NC",
-          desc: "Normally Closed Pushbutton",
-        },
-        {
-          type: "EMERGENCY_STOP",
-          label: "Emergency Stop",
-          symbol: "🛑 E-Stop",
-          color: "#d32f2f",
-          desc: "Mushroom Head E-Stop (Latching NC)",
-        },
-        {
-          type: "SWITCH_TOGGLE",
-          label: "Switch 1P",
-          symbol: "—/ —",
-          desc: "1-Pole Maintained Switch",
-        },
-        {
-          type: "SWITCH_2P",
-          label: "Switch 2P",
-          symbol: "2P SW",
-          desc: "2-Pole Maintained Switch",
-        },
-        {
-          type: "SWITCH_3P",
-          label: "Switch 3P",
-          symbol: "3P SW",
-          desc: "3-Pole Maintained Switch",
-        },
-        {
-          type: "THERMAL_OVERLOAD",
-          label: "Overload NC (95-96)",
-          symbol: "—[U]—",
-          desc: "Thermal Overload Aux Contact (95-96)",
-        },
-      ],
-    },
-    {
-      title: "🔀 Contacts & Contactors",
-      items: [
-        {
-          type: "NO_CONTACT",
-          label: "NO Contact",
-          symbol: "—| |—",
-          desc: "Normally Open Relay Contact",
-        },
-        {
-          type: "NC_CONTACT",
-          label: "NC Contact",
-          symbol: "—|/|—",
-          desc: "Normally Closed Relay Contact",
-        },
-        {
-          type: "TIMER_NO_CONTACT",
-          label: "Timer NO Contact",
-          symbol: "—| ⌢ |—",
-          desc: "Timed-Close NO Contact",
-        },
-        {
-          type: "TIMER_NC_CONTACT",
-          label: "Timer NC Contact",
-          symbol: "—|/⌢|—",
-          desc: "Timed-Open NC Contact",
-        },
-        {
-          type: "CONTACTOR_1P",
-          label: "Contactor 1P",
-          symbol: "KM 1P",
-          desc: "1-Pole Power Contactor (Linked to KM)",
-        },
-        {
-          type: "CONTACTOR_2P",
-          label: "Contactor 2P",
-          symbol: "KM 2P",
-          desc: "2-Pole Power Contactor (Linked to KM)",
-        },
-        {
-          type: "CONTACTOR_3P",
-          label: "Contactor 3P",
-          symbol: "KM 3P",
-          desc: "3-Pole Power Contactor (Linked to KM)",
-        },
-        {
-          type: "CONTACTOR_4P",
-          label: "Contactor 4P",
-          symbol: "KM 4P",
-          desc: "4-Pole Power Contactor (Linked to KM)",
-        },
-      ],
-    },
-    {
-      title: "🔵 Coils & Timers",
-      items: [
-        {
-          type: "COIL",
-          label: "Contactor Coil",
-          symbol: "—[KM]—",
-          desc: "Standard Contactor / Relay Coil",
-        },
-        {
-          type: "COIL_SET",
-          label: "Set Latch Coil",
-          symbol: "—[ S ]—",
-          desc: "Latching Coil",
-        },
-        {
-          type: "COIL_RESET",
-          label: "Reset Coil",
-          symbol: "—[ R ]—",
-          desc: "Unlatching Coil",
-        },
-        {
-          type: "TIMER_TON",
-          label: "ON-Delay (TON)",
-          symbol: "⏱ TON",
-          desc: "Timer ON-Delay with Countdown",
-        },
-        {
-          type: "TIMER_TOF",
-          label: "OFF-Delay (TOF)",
-          symbol: "⏳ TOF",
-          desc: "Timer OFF-Delay",
-        },
-      ],
-    },
-    {
-      title: "💡 Motors & Loads",
-      items: [
-        {
-          type: "LAMP",
-          label: "Indicator Lamp",
-          symbol: "💡 Lamp",
-          color: "#00e676",
-          desc: "Pilot Indicator Light",
-        },
-        {
-          type: "MOTOR_1P",
-          label: "1~ AC Motor",
-          symbol: "⒨ 1~",
-          desc: "Single Phase Motor (2-Terminal)",
-        },
-        {
-          type: "MOTOR_3P",
-          label: "3~ AC Motor (Ctrl)",
-          symbol: "⒨ 3~",
-          desc: "3-Phase Motor Indicator (2-Terminal)",
-        },
-        {
-          type: "MOTOR_3P_V",
-          label: "3~ Motor (U1,V1,W1)",
-          symbol: "⒨ 3T",
-          desc: "3-Phase Power Motor (U1, V1, W1)",
-        },
-        {
-          type: "MOTOR_3P_6T",
-          label: "3~ Star-Delta (6T)",
-          symbol: "⒨ 6T",
-          desc: "3-Phase 6-Terminal Motor (U1-W2)",
-        },
-        {
-          type: "HEATER_1P",
-          label: "1~ Heater / Load",
-          symbol: "▭ 1P",
-          desc: "1-Phase Resistive Heater Load",
-        },
-        {
-          type: "HEATER_3P",
-          label: "3~ Heater / Load",
-          symbol: "▭ 3P",
-          desc: "3-Phase Resistive Heater Load",
-        },
-        {
-          type: "BUZZER",
-          label: "Alarm Siren",
-          symbol: "📢 Buzzer",
-          color: "#ff9800",
-          desc: "Acoustic Alarm / Horn",
-        },
-      ],
-    },
-  ];
+const CATEGORY_DEFINITIONS: PaletteCategory[] = [
+  {
+    title: "⚡ Power Sources",
+    items: [
+      {
+        type: "POWER_DC_POS",
+        label: "DC Positive (+)",
+        symbol: "| +",
+        color: "#e91e63",
+        desc: "DC Positive Supply (+)",
+      },
+      {
+        type: "POWER_DC_NEG",
+        label: "DC Negative (-)",
+        symbol: "- |",
+        color: "#37474f",
+        desc: "DC Negative Return (-)",
+      },
+      {
+        type: "POWER_DC_PE",
+        label: "DC Earthing",
+        symbol: "⏚ DC",
+        color: "#546e7a",
+        desc: "DC Ground / Chassis Earth",
+      },
+      {
+        type: "DC_BATTERY",
+        label: "DC Battery",
+        symbol: "🔋 +|-",
+        color: "#e91e63",
+        desc: "DC Battery Source (+ / -)",
+      },
+      {
+        type: "POWER_RAIL_L1",
+        label: "AC L1",
+        symbol: "| L1",
+        color: "#d32f2f",
+        desc: "AC Phase 1 (L1)",
+      },
+      {
+        type: "POWER_RAIL_L2",
+        label: "AC L2",
+        symbol: "| L2",
+        color: "#ef6c00",
+        desc: "AC Phase 2 (L2)",
+      },
+      {
+        type: "POWER_RAIL_L3",
+        label: "AC L3",
+        symbol: "| L3",
+        color: "#6a1b9a",
+        desc: "AC Phase 3 (L3)",
+      },
+      {
+        type: "POWER_AC_N",
+        label: "AC Neutral",
+        symbol: "N |",
+        color: "#1565c0",
+        desc: "AC Neutral (N)",
+      },
+      {
+        type: "POWER_RAIL_PE",
+        label: "AC Earthing PE",
+        symbol: "⏚ PE",
+        color: "#388e3c",
+        desc: "AC Protective Earth (PE)",
+      },
+      {
+        type: "POWER_AC_1P_N",
+        label: "AC 1-Ph + N",
+        symbol: "1~+N",
+        color: "#d32f2f",
+        desc: "AC 1 Phase + Neutral (L1, N)",
+      },
+      {
+        type: "POWER_AC_3P",
+        label: "AC 3-Ph L1-L2-L3",
+        symbol: "3~",
+        color: "#6a1b9a",
+        desc: "AC 3 Phase (L1, L2, L3)",
+      },
+      {
+        type: "POWER_AC_3P_N",
+        label: "AC 3-Ph + N",
+        symbol: "3~+N",
+        color: "#6a1b9a",
+        desc: "AC 3 Phase + Neutral (L1, L2, L3, N)",
+      },
+      {
+        type: "POWER_AC_3P_N_PE",
+        label: "AC 3-Ph + N + PE",
+        symbol: "3~NPE",
+        color: "#388e3c",
+        desc: "AC 3 Phase + Neutral + Earthing",
+      },
+      {
+        type: "INVERTER_1P",
+        label: "Inverter DC→AC 1~",
+        symbol: "=/1~",
+        color: "#0078d4",
+        desc: "Inverter DC to AC Single Phase",
+      },
+      {
+        type: "INVERTER_3P",
+        label: "Inverter DC→AC 3~",
+        symbol: "=/3~",
+        color: "#0078d4",
+        desc: "Inverter DC to AC 3 Phase",
+      },
+      {
+        type: "GENERATOR_3P",
+        label: "Generator 3~ (C1-C2)",
+        symbol: "⒢ 3~",
+        color: "#d97706",
+        desc: "3-Phase Generator with C1-C2 Auto-Start",
+      },
+    ],
+  },
+  {
+    title: "🛡️ Protections",
+    items: PROTECTION_ITEMS,
+    isGrid: true,
+  },
+  {
+    title: "🔘 Pushbuttons & Switches",
+    items: [
+      {
+        type: "PUSHBUTTON_NO",
+        label: "PB Start (NO)",
+        symbol: "⊙ NO",
+        desc: "Normally Open Pushbutton",
+      },
+      {
+        type: "PUSHBUTTON_NC",
+        label: "PB Stop (NC)",
+        symbol: "⊗ NC",
+        desc: "Normally Closed Pushbutton",
+      },
+      {
+        type: "EMERGENCY_STOP",
+        label: "Emergency Stop",
+        symbol: "🛑 E-Stop",
+        color: "#d32f2f",
+        desc: "Mushroom Head E-Stop (Latching NC)",
+      },
+      {
+        type: "SWITCH_TOGGLE",
+        label: "Switch 1P",
+        symbol: "—/ —",
+        desc: "1-Pole Maintained Switch",
+      },
+      {
+        type: "SWITCH_2P",
+        label: "Switch 2P",
+        symbol: "2P SW",
+        desc: "2-Pole Maintained Switch",
+      },
+      {
+        type: "SWITCH_3P",
+        label: "Switch 3P",
+        symbol: "3P SW",
+        desc: "3-Pole Maintained Switch",
+      },
+      {
+        type: "THERMAL_OVERLOAD",
+        label: "Overload NC (95-96)",
+        symbol: "—[U]—",
+        desc: "Thermal Overload Aux Contact (95-96)",
+      },
+    ],
+  },
+  {
+    title: "🔀 Contacts & Contactors",
+    items: [
+      {
+        type: "NO_CONTACT",
+        label: "NO Contact",
+        symbol: "—| |—",
+        desc: "Normally Open Relay Contact",
+      },
+      {
+        type: "NC_CONTACT",
+        label: "NC Contact",
+        symbol: "—|/|—",
+        desc: "Normally Closed Relay Contact",
+      },
+      {
+        type: "TIMER_NO_CONTACT",
+        label: "Timer NO Contact",
+        symbol: "—| ⌢ |—",
+        desc: "Timed-Close NO Contact",
+      },
+      {
+        type: "TIMER_NC_CONTACT",
+        label: "Timer NC Contact",
+        symbol: "—|/⌢|—",
+        desc: "Timed-Open NC Contact",
+      },
+      {
+        type: "CONTACTOR_1P",
+        label: "Contactor 1P",
+        symbol: "KM 1P",
+        desc: "1-Pole Power Contactor (Linked to KM)",
+      },
+      {
+        type: "CONTACTOR_2P",
+        label: "Contactor 2P",
+        symbol: "KM 2P",
+        desc: "2-Pole Power Contactor (Linked to KM)",
+      },
+      {
+        type: "CONTACTOR_3P",
+        label: "Contactor 3P",
+        symbol: "KM 3P",
+        desc: "3-Pole Power Contactor (Linked to KM)",
+      },
+      {
+        type: "CONTACTOR_4P",
+        label: "Contactor 4P",
+        symbol: "KM 4P",
+        desc: "4-Pole Power Contactor (Linked to KM)",
+      },
+    ],
+  },
+  {
+    title: "🔵 Coils & Timers",
+    items: [
+      {
+        type: "COIL",
+        label: "Contactor Coil",
+        symbol: "—[KM]—",
+        desc: "Standard Contactor / Relay Coil",
+      },
+      {
+        type: "COIL_SET",
+        label: "Set Latch Coil",
+        symbol: "—[ S ]—",
+        desc: "Latching Coil",
+      },
+      {
+        type: "COIL_RESET",
+        label: "Reset Coil",
+        symbol: "—[ R ]—",
+        desc: "Unlatching Coil",
+      },
+      {
+        type: "TIMER_TON",
+        label: "ON-Delay (TON)",
+        symbol: "⏱ TON",
+        desc: "Timer ON-Delay with Countdown",
+      },
+      {
+        type: "TIMER_TOF",
+        label: "OFF-Delay (TOF)",
+        symbol: "⏳ TOF",
+        desc: "Timer OFF-Delay",
+      },
+    ],
+  },
+  {
+    title: "💡 Motors & Loads",
+    items: [
+      {
+        type: "LAMP",
+        label: "Indicator Lamp",
+        symbol: "💡 Lamp",
+        color: "#00e676",
+        desc: "Pilot Indicator Light",
+      },
+      {
+        type: "LAMP_AC",
+        label: "AC Indicator Lamp",
+        symbol: "∼ Lamp",
+        color: "#00e676",
+        desc: "AC Pilot Indicator Light",
+      },
+      {
+        type: "LAMP_DC",
+        label: "DC Indicator Lamp",
+        symbol: "+− Lamp",
+        color: "#00e676",
+        desc: "DC Pilot Indicator Light",
+      },
+      {
+        type: "MOTOR_1P",
+        label: "1~ AC Motor",
+        symbol: "⒨ 1~",
+        desc: "Single Phase Motor (2-Terminal)",
+      },
+      {
+        type: "MOTOR_3P",
+        label: "3~ AC Motor (Ctrl)",
+        symbol: "⒨ 3~",
+        desc: "3-Phase Motor Indicator (2-Terminal)",
+      },
+      {
+        type: "MOTOR_3P_V",
+        label: "3~ Motor (U1,V1,W1)",
+        symbol: "⒨ 3T",
+        desc: "3-Phase Power Motor (U1, V1, W1)",
+      },
+      {
+        type: "MOTOR_3P_6T",
+        label: "3~ Star-Delta (6T)",
+        symbol: "⒨ 6T",
+        desc: "3-Phase 6-Terminal Motor (U1-W2)",
+      },
+      {
+        type: "HEATER_1P",
+        label: "1~ Heater / Load",
+        symbol: "▭ 1P",
+        desc: "1-Phase Resistive Heater Load",
+      },
+      {
+        type: "HEATER_3P",
+        label: "3~ Heater / Load",
+        symbol: "▭ 3P",
+        desc: "3-Phase Resistive Heater Load",
+      },
+      {
+        type: "BUZZER",
+        label: "Alarm Siren",
+        symbol: "📢 Buzzer",
+        color: "#ff9800",
+        desc: "Acoustic Alarm / Horn",
+      },
+    ],
+  },
+];
+
+const seenComponentTypes = new Set<ComponentType>();
+export const CATEGORIES: PaletteCategory[] = CATEGORY_DEFINITIONS.map(
+  (category) => ({
+    ...category,
+    items: category.items.filter((item) => {
+      if (seenComponentTypes.has(item.type)) return false;
+      seenComponentTypes.add(item.type);
+      return true;
+    }),
+  }),
+);
 
 export const ComponentPalette: React.FC = () => {
   const {
@@ -540,6 +571,7 @@ export const ComponentPalette: React.FC = () => {
   } = useUIStore();
   const simState = useSimStore((state) => state.simState);
   const [filter, setFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("ALL");
 
   const q = filter.trim().toLowerCase();
 
@@ -549,19 +581,55 @@ export const ComponentPalette: React.FC = () => {
         <Text size={200} weight="semibold">
           Component Library
         </Text>
-        <div className={styles.searchBox}>
-          <Input
-            size="small"
-            placeholder="Search symbols..."
-            contentBefore={<Search16Regular />}
-            value={filter}
-            onChange={(_, d) => setFilter(d.value)}
-          />
+        <div className={styles.filters}>
+          <div className={styles.searchRow}>
+            <Input
+              className={styles.searchBox}
+              size="small"
+              placeholder="Search symbols..."
+              contentBefore={<Search16Regular />}
+              value={filter}
+              onChange={(_, data) => {
+                setFilter(data.value);
+                if (data.value.trim()) setCategoryFilter("ALL");
+              }}
+            />
+            <button
+              type="button"
+              className={styles.clearSearch}
+              aria-label="Clear symbol search"
+              title="Clear search"
+              disabled={!filter}
+              onClick={() => {
+                setFilter("");
+                setCategoryFilter("ALL");
+              }}
+            >
+              ×
+            </button>
+          </div>
+          <select
+            className={styles.categorySelect}
+            aria-label="Filter symbols by category"
+            value={q ? "ALL" : categoryFilter}
+            disabled={Boolean(q)}
+            onChange={(event) => setCategoryFilter(event.target.value)}
+          >
+            <option value="ALL">ALL</option>
+            {CATEGORIES.map((category) => (
+              <option key={category.title} value={category.title}>
+                {category.title}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
       <div className={styles.scroll}>
         {CATEGORIES.map((cat) => {
+          if (categoryFilter !== "ALL" && categoryFilter !== cat.title && !q) {
+            return null;
+          }
           const items = cat.items.filter(
             (it) =>
               !q ||

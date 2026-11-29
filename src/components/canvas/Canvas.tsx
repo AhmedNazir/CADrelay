@@ -54,7 +54,7 @@ export const SchematicCanvas: React.FC = () => {
     moveWire,
     setSelected,
     moveComponent,
-    toggleButton,
+    setButtonState,
     toggleSwitch,
     rotateSelected,
     mirrorSelected,
@@ -85,6 +85,10 @@ export const SchematicCanvas: React.FC = () => {
     energizedComponents,
     activeTimers,
     faultWireIds,
+    isShortCircuit,
+    tripPending,
+    trippedComponentIds,
+    clearTrippedComponent,
   } = useSimStore();
   const isEditing = simState === "stopped";
 
@@ -597,20 +601,18 @@ export const SchematicCanvas: React.FC = () => {
               simState={simState}
               simTick={simTick}
               isWireTool={activeTool === "wire"}
+              interactionsDisabled={isShortCircuit && tripPending}
               onClick={() => {
                 if (activeTool !== "wire") setSelected([comp.id]);
               }}
               onDragEnd={(x, y) => moveComponent(comp.id, x, y)}
               onToggleInteractive={() => {
-                if (
-                  comp.type === "PUSHBUTTON_NO" ||
-                  comp.type === "PUSHBUTTON_NC"
-                ) {
-                  toggleButton(comp.id);
-                } else {
-                  toggleSwitch(comp.id);
+                toggleSwitch(comp.id);
+                if (trippedComponentIds.has(comp.id)) {
+                  clearTrippedComponent(comp.id);
                 }
               }}
+              onMomentaryChange={(pressed) => setButtonState(comp.id, pressed)}
             />
           ))}
 

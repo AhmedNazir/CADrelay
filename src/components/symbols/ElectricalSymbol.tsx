@@ -15,9 +15,11 @@ interface Props {
   simState: SimState;
   simTick?: number; // for rotating motor animation
   isWireTool?: boolean;
+  interactionsDisabled?: boolean;
   onClick: () => void;
   onDragEnd: (x: number, y: number) => void;
   onToggleInteractive?: () => void;
+  onMomentaryChange?: (pressed: boolean) => void;
 }
 
 export const SYMBOL_W = 80;
@@ -85,9 +87,11 @@ export const ElectricalSymbol: React.FC<Props> = ({
   simState,
   simTick = 0,
   isWireTool = false,
+  interactionsDisabled = false,
   onClick,
   onDragEnd,
   onToggleInteractive,
+  onMomentaryChange,
 }) => {
   const isDark = theme === "dark";
   const sc = isActive
@@ -111,6 +115,37 @@ export const ElectricalSymbol: React.FC<Props> = ({
     comp.type === "THERMAL_OVERLOAD" ||
     comp.type === "GENERATOR_3P" ||
     (Boolean(poleXs) && !isNonSwitchPole);
+  const isMomentaryButton =
+    comp.type === "PUSHBUTTON_NO" || comp.type === "PUSHBUTTON_NC";
+  const releaseTimeoutRef = React.useRef<number | null>(null);
+  const releaseMomentaryButton = React.useCallback(() => {
+    if (releaseTimeoutRef.current !== null) {
+      window.clearTimeout(releaseTimeoutRef.current);
+    }
+    releaseTimeoutRef.current = window.setTimeout(() => {
+      onMomentaryChange?.(false);
+      releaseTimeoutRef.current = null;
+    }, 120);
+  }, [onMomentaryChange]);
+
+  React.useEffect(() => {
+    if (!isMomentaryButton || !isPressed || !isSimRunning) return;
+    const release = () => releaseMomentaryButton();
+    window.addEventListener("mouseup", release);
+    window.addEventListener("touchend", release);
+    window.addEventListener("blur", release);
+    return () => {
+      window.removeEventListener("mouseup", release);
+      window.removeEventListener("touchend", release);
+      window.removeEventListener("blur", release);
+    };
+  }, [
+    isMomentaryButton,
+    isPressed,
+    isSimRunning,
+    onMomentaryChange,
+    releaseMomentaryButton,
+  ]);
 
   const handleClick = (e: any) => {
     if (isWireTool && !isSimRunning) {
@@ -118,7 +153,13 @@ export const ElectricalSymbol: React.FC<Props> = ({
       return;
     }
     e.cancelBubble = true;
-    if (isInteractive && isSimRunning && onToggleInteractive) {
+    if (interactionsDisabled && isInteractive && isSimRunning) {
+      onClick();
+      return;
+    }
+    if (isMomentaryButton && isSimRunning) {
+      onClick();
+    } else if (isInteractive && isSimRunning && onToggleInteractive) {
       onToggleInteractive();
     } else {
       onClick();
@@ -2652,6 +2693,24 @@ export const ElectricalSymbol: React.FC<Props> = ({
       offset={{ x: SYMBOL_W / 2, y: SYMBOL_H / 2 }}
       draggable={simState === "stopped"}
       onClick={handleClick}
+      onMouseDown={(e) => {
+        if (isMomentaryButton && isSimRunning && !interactionsDisabled) {
+          e.cancelBubble = true;
+          onMomentaryChange?.(true);
+        }
+      }}
+      onMouseUp={() => {
+        if (isMomentaryButton) releaseMomentaryButton();
+      }}
+      onTouchStart={(e) => {
+        if (isMomentaryButton && isSimRunning && !interactionsDisabled) {
+          e.cancelBubble = true;
+          onMomentaryChange?.(true);
+        }
+      }}
+      onTouchEnd={() => {
+        if (isMomentaryButton) releaseMomentaryButton();
+      }}
       onDragMove={(e) => {
         const [x, y] = snapPoint(e.target.x(), e.target.y());
         e.target.position({ x, y });
@@ -2665,9 +2724,14 @@ export const ElectricalSymbol: React.FC<Props> = ({
         const container = e.target.getStage()?.container();
         if (container)
           container.style.cursor =
-            isInteractive && isSimRunning ? "pointer" : "grab";
+            isInteractive && isSimRunning
+              ? interactionsDisabled
+                ? "not-allowed"
+                : "pointer"
+              : "grab";
       }}
       onMouseLeave={(e) => {
+        if (isMomentaryButton) releaseMomentaryButton();
         const container = e.target.getStage()?.container();
         if (container) container.style.cursor = "default";
       }}
@@ -2695,7 +2759,7 @@ export const ElectricalSymbol: React.FC<Props> = ({
           y={bounds.top}
           width={bounds.right - bounds.left}
           height={bounds.bottom - bounds.top}
-          stroke="#0078d480"
+          stroke={interactionsDisabled ? "#d32f2f90" : "#0078d480"}
           strokeWidth={1}
           cornerRadius={2}
           listening={false}
