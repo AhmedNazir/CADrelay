@@ -605,6 +605,7 @@ export const SchematicCanvas: React.FC = () => {
               onClick={() => {
                 if (activeTool !== "wire") setSelected([comp.id]);
               }}
+              onContextMenu={() => setSelected([comp.id])}
               onDragEnd={(x, y) => moveComponent(comp.id, x, y)}
               onToggleInteractive={() => {
                 toggleSwitch(comp.id);

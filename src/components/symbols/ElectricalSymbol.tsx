@@ -17,6 +17,7 @@ interface Props {
   isWireTool?: boolean;
   interactionsDisabled?: boolean;
   onClick: () => void;
+  onContextMenu?: () => void;
   onDragEnd: (x: number, y: number) => void;
   onToggleInteractive?: () => void;
   onMomentaryChange?: (pressed: boolean) => void;
@@ -89,6 +90,7 @@ export const ElectricalSymbol: React.FC<Props> = ({
   isWireTool = false,
   interactionsDisabled = false,
   onClick,
+  onContextMenu,
   onDragEnd,
   onToggleInteractive,
   onMomentaryChange,
@@ -2693,8 +2695,18 @@ export const ElectricalSymbol: React.FC<Props> = ({
       offset={{ x: SYMBOL_W / 2, y: SYMBOL_H / 2 }}
       draggable={simState === "stopped"}
       onClick={handleClick}
+      onContextMenu={(e) => {
+        e.evt.preventDefault();
+        e.cancelBubble = true;
+        onContextMenu?.();
+      }}
       onMouseDown={(e) => {
-        if (isMomentaryButton && isSimRunning && !interactionsDisabled) {
+        if (
+          e.evt.button === 0 &&
+          isMomentaryButton &&
+          isSimRunning &&
+          !interactionsDisabled
+        ) {
           e.cancelBubble = true;
           onMomentaryChange?.(true);
         }
@@ -2723,11 +2735,12 @@ export const ElectricalSymbol: React.FC<Props> = ({
       onMouseEnter={(e) => {
         const container = e.target.getStage()?.container();
         if (container)
-          container.style.cursor =
-            isInteractive && isSimRunning
-              ? interactionsDisabled
-                ? "not-allowed"
-                : "pointer"
+          container.style.cursor = isSimRunning
+            ? isInteractive && interactionsDisabled
+              ? "not-allowed"
+              : "pointer"
+            : isInteractive
+              ? "pointer"
               : "grab";
       }}
       onMouseLeave={(e) => {
