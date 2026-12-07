@@ -120,7 +120,7 @@ export const PropertiesPanel: React.FC = () => {
     Boolean(comp && getProtectionPoleXs(comp.type));
 
   const isAuxiliary = isContact || comp?.type === "THERMAL_OVERLOAD";
-  const actuatorControlsLocked = isShortCircuit && tripPending;
+  const actuatorControlsLocked = tripPending;
   const availableTags = comp ? getTagSuggestions(comp.type, components) : [];
 
   if (!comp && !wire) {
@@ -134,24 +134,28 @@ export const PropertiesPanel: React.FC = () => {
         <div className={styles.empty}>
           <Info24Regular style={{ opacity: 0.3, fontSize: 36 }} />
           <Text size={200} style={{ opacity: 0.6, textAlign: "center" }}>
-            Select any component or wire to inspect and edit its parameters.
+            {simState !== "stopped"
+              ? "Simulation mode active. Wiring, selection, and component editing are disabled."
+              : "Select any component or wire to inspect and edit its parameters."}
           </Text>
 
-          <div className={styles.wireDefaults}>
-            <Text size={200} weight="semibold">
-              Default Wire Style
-            </Text>
-            <Text size={100} style={{ opacity: 0.65 }}>
-              Used for new wires. In Wire mode, click to add bends, then
-              right-click or press Enter to finish. Drag a wire to move it.
-            </Text>
-            <WireStyleEditor
-              color={defaultWireColor}
-              width={defaultWireWidth}
-              onColorChange={setDefaultWireColor}
-              onWidthChange={setDefaultWireWidth}
-            />
-          </div>
+          {simState === "stopped" && (
+            <div className={styles.wireDefaults}>
+              <Text size={200} weight="semibold">
+                Default Wire Style
+              </Text>
+              <Text size={100} style={{ opacity: 0.65 }}>
+                Used for new wires. In Wire mode, click to add bends, then
+                right-click or press Enter to finish. Drag a wire to move it.
+              </Text>
+              <WireStyleEditor
+                color={defaultWireColor}
+                width={defaultWireWidth}
+                onColorChange={setDefaultWireColor}
+                onWidthChange={setDefaultWireWidth}
+              />
+            </div>
+          )}
 
           {simState !== "stopped" && (
             <div className={styles.liveBox}>
@@ -222,26 +226,30 @@ export const PropertiesPanel: React.FC = () => {
             </Text>
             <Text size={100}>{len} px</Text>
           </div>
-          <Divider />
-          <WireStyleEditor
-            color={wire.color ?? ""}
-            width={wire.strokeWidth ?? DEFAULT_WIRE_WIDTH}
-            onColorChange={(color) =>
-              updateWire(wire.id, { color: color || undefined })
-            }
-            onWidthChange={(strokeWidth) =>
-              updateWire(wire.id, { strokeWidth })
-            }
-          />
-          <Divider />
-          <Button
-            icon={<Delete24Regular />}
-            appearance="subtle"
-            style={{ color: "#d32f2f" }}
-            onClick={removeSelected}
-          >
-            Delete Wire
-          </Button>
+          {simState === "stopped" && (
+            <>
+              <Divider />
+              <WireStyleEditor
+                color={wire.color ?? ""}
+                width={wire.strokeWidth ?? DEFAULT_WIRE_WIDTH}
+                onColorChange={(color) =>
+                  updateWire(wire.id, { color: color || undefined })
+                }
+                onWidthChange={(strokeWidth) =>
+                  updateWire(wire.id, { strokeWidth })
+                }
+              />
+              <Divider />
+              <Button
+                icon={<Delete24Regular />}
+                appearance="subtle"
+                style={{ color: "#d32f2f" }}
+                onClick={removeSelected}
+              >
+                Delete Wire
+              </Button>
+            </>
+          )}
         </div>
       </div>
     );
@@ -302,7 +310,9 @@ export const PropertiesPanel: React.FC = () => {
                   : "Short-circuit detected"}
                 {tripPending
                   ? ` — protection trips in ${Math.max(0, tripDelayMs - faultElapsedMs).toFixed(0)} ms`
-                  : " — inspect the red fault path"}
+                  : trippedComponentIds.size > 0
+                    ? " — device tripped (fault path highlighted)"
+                    : " — no protective device found"}
               </Text>
             )}
             {actuatorControlsLocked && (
@@ -333,6 +343,7 @@ export const PropertiesPanel: React.FC = () => {
           </Label>
           <Input
             size="small"
+            disabled={simState !== "stopped"}
             placeholder={comp!.label || "Symbol display name..."}
             value={itemName}
             onChange={(_, d) => setItemName(d.value)}
@@ -358,6 +369,7 @@ export const PropertiesPanel: React.FC = () => {
           </Label>
           <Input
             size="small"
+            disabled={simState !== "stopped"}
             value={label}
             onChange={(_, d) => setLabel(d.value)}
             onBlur={() => updateComponent(comp!.id, { label })}
@@ -376,6 +388,7 @@ export const PropertiesPanel: React.FC = () => {
                   <button
                     key={tag}
                     className={styles.tagBtn}
+                    disabled={simState !== "stopped"}
                     onClick={() => {
                       setLabel(tag);
                       updateComponent(comp!.id, { label: tag });
@@ -398,6 +411,7 @@ export const PropertiesPanel: React.FC = () => {
             {([0, 90, 180, 270] as RotationAngle[]).map((deg) => (
               <button
                 key={deg}
+                disabled={simState !== "stopped"}
                 className={`${styles.rotChip} ${(comp!.rotation ?? 0) === deg ? styles.rotActive : ""}`}
                 onClick={() => updateComponent(comp!.id, { rotation: deg })}
               >
@@ -406,6 +420,7 @@ export const PropertiesPanel: React.FC = () => {
             ))}
             <Button
               size="small"
+              disabled={simState !== "stopped"}
               icon={<ArrowRotateClockwise24Regular />}
               onClick={rotateSelected}
               title="Rotate 90° (R)"
@@ -413,6 +428,7 @@ export const PropertiesPanel: React.FC = () => {
           </div>
           <div className={styles.rotRow} style={{ marginTop: 4 }}>
             <button
+              disabled={simState !== "stopped"}
               className={`${styles.rotChip} ${comp!.flipX ? styles.rotActive : ""}`}
               onClick={() => mirrorSelected("x")}
               title="Mirror Horizontally (H)"
@@ -426,6 +442,7 @@ export const PropertiesPanel: React.FC = () => {
               <FlipHorizontal24Regular style={{ fontSize: 14 }} /> Flip H
             </button>
             <button
+              disabled={simState !== "stopped"}
               className={`${styles.rotChip} ${comp!.flipY ? styles.rotActive : ""}`}
               onClick={() => mirrorSelected("y")}
               title="Mirror Vertically (V)"
@@ -449,6 +466,7 @@ export const PropertiesPanel: React.FC = () => {
             </Label>
             <SpinButton
               size="small"
+              disabled={simState !== "stopped"}
               min={100}
               max={60000}
               step={500}
@@ -482,6 +500,7 @@ export const PropertiesPanel: React.FC = () => {
             </Label>
             <SpinButton
               size="small"
+              disabled={simState !== "stopped"}
               min={0.1}
               max={10000}
               step={1}
@@ -511,6 +530,7 @@ export const PropertiesPanel: React.FC = () => {
             </Label>
             <SpinButton
               size="small"
+              disabled={simState !== "stopped"}
               min={0}
               max={10000}
               step={0.5}
@@ -540,6 +560,7 @@ export const PropertiesPanel: React.FC = () => {
             </Label>
             <Button
               size="small"
+              disabled={simState !== "stopped"}
               appearance={comp!.muted ? "secondary" : "primary"}
               onClick={() =>
                 updateComponent(comp!.id, { muted: !comp!.muted })
@@ -560,6 +581,7 @@ export const PropertiesPanel: React.FC = () => {
               {LAMP_COLORS.map((c) => (
                 <button
                   key={c.name}
+                  disabled={simState !== "stopped"}
                   className={`${styles.colorChip} ${(comp!.color ?? "#00e676") === c.hex ? styles.colorActive : ""}`}
                   style={{ backgroundColor: c.hex }}
                   onClick={() => updateComponent(comp!.id, { color: c.hex })}

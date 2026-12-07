@@ -90,7 +90,6 @@ export const SchematicCanvas: React.FC = () => {
     energizedComponents,
     activeTimers,
     faultWireIds,
-    isShortCircuit,
     tripPending,
     trippedComponentIds,
     clearTrippedComponent,
@@ -283,7 +282,7 @@ export const SchematicCanvas: React.FC = () => {
   const onStageClick = (e: any) => {
     if (e.evt && e.evt.button !== 0) return;
     if (e.target !== e.target.getStage() && activeTool !== "wire") return;
-    if (!isEditing && simState !== "paused") return;
+    if (!isEditing) return;
 
     const [rawX, rawY] = getRawWorldPointer(e);
     const [wx, wy] = snapPoint(rawX, rawY);
@@ -353,7 +352,7 @@ export const SchematicCanvas: React.FC = () => {
   };
 
   const onStageDblClick = (e: any) => {
-    if (activeTool === "wire" && wireRoute && (isEditing || simState === "paused")) {
+    if (isEditing && activeTool === "wire" && wireRoute) {
       const [rawX, rawY] = getRawWorldPointer(e);
       const [wx, wy] = snapPoint(rawX, rawY);
       const snapTarget =
@@ -519,7 +518,7 @@ export const SchematicCanvas: React.FC = () => {
                 }
                 shadowBlur={fault ? 16 : energized ? 7 : selected ? 4 : 0}
                 onClick={() => {
-                  if (activeTool !== "wire") setSelected([wire.id]);
+                  if (isEditing && activeTool !== "wire") setSelected([wire.id]);
                 }}
                 hitStrokeWidth={Math.max(wire.strokeWidth ?? 2, 14 / zoom)}
                 draggable={activeTool === "select" && isEditing}
@@ -646,11 +645,13 @@ export const SchematicCanvas: React.FC = () => {
               simState={simState}
               simTick={simTick}
               isWireTool={activeTool === "wire"}
-              interactionsDisabled={isShortCircuit && tripPending}
+              interactionsDisabled={tripPending}
               onClick={() => {
-                if (activeTool !== "wire") setSelected([comp.id]);
+                if (isEditing && activeTool !== "wire") setSelected([comp.id]);
               }}
-              onContextMenu={() => setSelected([comp.id])}
+              onContextMenu={() => {
+                if (isEditing) setSelected([comp.id]);
+              }}
               onDragEnd={(x, y) => moveComponent(comp.id, x, y)}
               onToggleInteractive={() => {
                 toggleSwitch(comp.id);

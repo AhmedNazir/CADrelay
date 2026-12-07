@@ -199,20 +199,36 @@ export const Ribbon: React.FC = () => {
       <div className={styles.quickAccess}>
         <Toolbar size="small">
           <Tooltip content="New Project" relationship="label">
-            <ToolbarButton icon={<New24Regular />} onClick={handleNew} />
+            <ToolbarButton
+              icon={<New24Regular />}
+              onClick={handleNew}
+              disabled={simState !== "stopped"}
+            />
           </Tooltip>
           <Tooltip content="Open .cdr Project File" relationship="label">
-            <ToolbarButton icon={<Open24Regular />} onClick={handleOpen} />
+            <ToolbarButton
+              icon={<Open24Regular />}
+              onClick={handleOpen}
+              disabled={simState !== "stopped"}
+            />
           </Tooltip>
           <Tooltip content="Save Project (.cdr)" relationship="label">
             <ToolbarButton icon={<Save24Regular />} onClick={handleSave} />
           </Tooltip>
           <ToolbarDivider />
           <Tooltip content="Undo (Ctrl+Z)" relationship="label">
-            <ToolbarButton icon={<ArrowUndo24Regular />} onClick={undo} />
+            <ToolbarButton
+              icon={<ArrowUndo24Regular />}
+              onClick={undo}
+              disabled={simState !== "stopped"}
+            />
           </Tooltip>
           <Tooltip content="Redo (Ctrl+Y)" relationship="label">
-            <ToolbarButton icon={<ArrowRedo24Regular />} onClick={redo} />
+            <ToolbarButton
+              icon={<ArrowRedo24Regular />}
+              onClick={redo}
+              disabled={simState !== "stopped"}
+            />
           </Tooltip>
           <ToolbarDivider />
           <Tooltip
@@ -222,6 +238,7 @@ export const Ribbon: React.FC = () => {
             <ToolbarButton
               icon={<BookOpen24Regular />}
               onClick={() => setExamplesModalOpen(true)}
+              disabled={simState !== "stopped"}
             >
               Templates
             </ToolbarButton>
@@ -231,19 +248,28 @@ export const Ribbon: React.FC = () => {
 
       {/* Ribbon Tabs */}
       <TabList
-        selectedValue={activeRibbonTab}
+        selectedValue={
+          simState !== "stopped" && activeRibbonTab === "insert"
+            ? "home"
+            : activeRibbonTab
+        }
         onTabSelect={(_, data) => setActiveRibbonTab(data.value as string)}
         className={styles.tabList}
       >
         <Tab value="home">Home</Tab>
-        <Tab value="insert">Insert</Tab>
+        {simState === "stopped" && <Tab value="insert">Insert</Tab>}
         <Tab value="view">View</Tab>
       </TabList>
 
       {/* Tab Content */}
       <div className={styles.tabContent}>
-        {activeRibbonTab === "home" && <HomeTab />}
-        {activeRibbonTab === "insert" && <InsertTab />}
+        {(activeRibbonTab === "home" ||
+          (simState !== "stopped" && activeRibbonTab === "insert")) && (
+          <HomeTab />
+        )}
+        {simState === "stopped" && activeRibbonTab === "insert" && (
+          <InsertTab />
+        )}
         {activeRibbonTab === "view" && <ViewTab />}
       </div>
     </div>

@@ -7,11 +7,13 @@ import { PropertiesPanel } from './components/properties/PropertiesPanel';
 import { ExamplesDialog } from './components/dialogs/ExamplesDialog';
 import { HelpDialog } from './components/dialogs/HelpDialog';
 import { useUIStore } from './store/uiStore';
+import { useSimStore } from './store/simStore';
 import { useSimulation } from './hooks/useSimulation';
 import './App.css';
 
 function App() {
   const { theme } = useUIStore();
+  const simState = useSimStore((s) => s.simState);
   useSimulation(); // Runs the real-time electrical simulation engine loop
 
   return (
@@ -19,7 +21,7 @@ function App() {
       <div className={`app-shell ${theme}`}>
         <Ribbon />
         <div className="workspace">
-          <ComponentPalette />
+          {simState === 'stopped' && <ComponentPalette />}
           <SchematicCanvas />
           <PropertiesPanel />
         </div>

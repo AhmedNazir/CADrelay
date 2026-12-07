@@ -15,6 +15,7 @@ export function useSimulation() {
   const lastTimeRef = useRef<number>(performance.now());
   const prevShortCircuitRef = useRef(false);
   const prevOverloadRef = useRef(false);
+  const pendingTrippedIdsRef = useRef<Set<string>>(new Set());
 
   // Immediately silence buzzer if user mutes sound/buzzer or stops/pauses simulation
   useEffect(() => {
@@ -35,6 +36,7 @@ export function useSimulation() {
       }
       prevShortCircuitRef.current = false;
       prevOverloadRef.current = false;
+      pendingTrippedIdsRef.current = new Set();
       useSimStore.getState().clearSimState();
       return;
     }
@@ -108,7 +110,13 @@ export function useSimulation() {
       }
       prevOverloadRef.current = result.overloadDetected;
 
-      const faultPresent = result.trippedComponentIds.size > 0;
+      for (const componentId of result.trippedComponentIds) {
+        pendingTrippedIdsRef.current.add(componentId);
+      }
+
+      const faultPresent =
+        result.trippedComponentIds.size > 0 ||
+        pendingTrippedIdsRef.current.size > 0;
       const currentSimState = useSimStore.getState();
       if (faultPresent) {
         const elapsedMs = Math.min(
@@ -124,26 +132,29 @@ export function useSimulation() {
               ? "overload"
               : currentSimState.faultType,
         );
-        store.setFaultWireIds(result.faultWireIds);
+        if (result.faultWireIds.size > 0) {
+          store.setFaultWireIds(result.faultWireIds);
+        }
 
         if (tripReady) {
-          store.setTrippedComponentIds(result.trippedComponentIds);
-        }
-        const { components } = useCanvasStore.getState();
-        const openWhenToggled = new Set([
-          "CIRCUIT_BREAKER",
-          "THERMAL_OVERLOAD",
-          "FUSE",
-          "FUSE_1P",
-          "FUSE_2P",
-          "FUSE_3P",
-          "FUSE_4P",
-          "OVERLOAD_1P",
-          "OVERLOAD_2P",
-          "OVERLOAD_3P",
-        ]);
-        if (tripReady) {
-          for (const componentId of result.trippedComponentIds) {
+          const idsToTrip = new Set(pendingTrippedIdsRef.current);
+          store.setTrippedComponentIds(idsToTrip);
+          pendingTrippedIdsRef.current.clear();
+
+          const { components } = useCanvasStore.getState();
+          const openWhenToggled = new Set([
+            "CIRCUIT_BREAKER",
+            "THERMAL_OVERLOAD",
+            "FUSE",
+            "FUSE_1P",
+            "FUSE_2P",
+            "FUSE_3P",
+            "FUSE_4P",
+            "OVERLOAD_1P",
+            "OVERLOAD_2P",
+            "OVERLOAD_3P",
+          ]);
+          for (const componentId of idsToTrip) {
             const comp = components.find((item) => item.id === componentId);
             if (comp) {
               // Legacy breakers are closed by default and open when toggled;

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useUIStore } from "./uiStore";
+import { useCanvasStore } from "./canvasStore";
 
 export type SimState = "stopped" | "running" | "paused";
 
@@ -46,7 +47,7 @@ interface SimStore {
 export const useSimStore = create<SimStore>((set) => ({
   simState: "stopped",
   speed: 100,
-  tripDelayMs: 3000,
+  tripDelayMs: 2000,
   faultElapsedMs: 0,
   tripPending: false,
   faultType: null,
@@ -59,13 +60,25 @@ export const useSimStore = create<SimStore>((set) => ({
   trippedComponentIds: new Set(),
 
   play: () => {
-    useUIStore.getState().setActiveTool("select");
+    const ui = useUIStore.getState();
+    ui.setActiveTool("select");
+    ui.setPlacingComponent(null);
+    if (ui.activeRibbonTab === "insert") {
+      ui.setActiveRibbonTab("home");
+    }
+    useCanvasStore.getState().setSelected([]);
     set({ simState: "running" });
   },
   pause: () =>
     set((s) => {
       const nextState = s.simState === "running" ? "paused" : "running";
-      useUIStore.getState().setActiveTool("select");
+      const ui = useUIStore.getState();
+      ui.setActiveTool("select");
+      ui.setPlacingComponent(null);
+      if (ui.activeRibbonTab === "insert") {
+        ui.setActiveRibbonTab("home");
+      }
+      useCanvasStore.getState().setSelected([]);
       return { simState: nextState };
     }),
   stop: () =>
@@ -82,7 +95,16 @@ export const useSimStore = create<SimStore>((set) => ({
       faultWireIds: new Set(),
       trippedComponentIds: new Set(),
     }),
-  step: () => set({ simState: "paused" }),
+  step: () => {
+    const ui = useUIStore.getState();
+    ui.setActiveTool("select");
+    ui.setPlacingComponent(null);
+    if (ui.activeRibbonTab === "insert") {
+      ui.setActiveRibbonTab("home");
+    }
+    useCanvasStore.getState().setSelected([]);
+    set({ simState: "paused" });
+  },
   setSpeed: (ms) => set({ speed: Math.max(30, Math.min(2000, ms)) }),
   setTripDelayMs: (ms) =>
     set({ tripDelayMs: Math.max(0, Math.min(10000, ms)) }),

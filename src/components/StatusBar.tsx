@@ -16,6 +16,7 @@ export const StatusBar: React.FC = () => {
     faultElapsedMs,
     tripDelayMs,
     tripPending,
+    trippedComponentIds,
     energizedCoils,
   } = useSimStore();
   const { components, wires, selectedIds } = useCanvasStore();
@@ -50,8 +51,10 @@ export const StatusBar: React.FC = () => {
               ? "FAULT: OVERLOAD"
               : "FAULT: SHORT CIRCUIT"}
             {tripPending
-              ? ` · TRIP IN ${Math.max(0, tripDelayMs - faultElapsedMs).toFixed(0)}ms`
-              : ""}
+              ? ` · READONLY · TRIP IN ${Math.max(0, tripDelayMs - faultElapsedMs).toFixed(0)}ms`
+              : trippedComponentIds.size > 0
+                ? " · DEVICE TRIPPED"
+                : " · NO PROTECTIVE DEVICE"}
           </Badge>
         )}
 
