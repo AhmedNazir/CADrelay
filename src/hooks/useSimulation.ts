@@ -1,48 +1,31 @@
 import { useEffect, useRef } from "react";
 import { useSimStore } from "../store/simStore";
 import { useCanvasStore } from "../store/canvasStore";
+import { useUIStore } from "../store/uiStore";
 import { runSimulation } from "../engine/simulator";
+import { soundEngine } from "../utils/soundEngine";
 
 export function useSimulation() {
   const { simState, speed, tripDelayMs } = useSimStore();
+  const soundEnabled = useUIStore((s) => s.soundEnabled);
+  const buzzerSoundEnabled = useUIStore((s) => s.buzzerSoundEnabled);
   const prevCoilsRef = useRef<Set<string>>(new Set());
   const prevLatchedCoilsRef = useRef<Set<string>>(new Set());
   const prevTimersRef = useRef<Record<string, any>>({});
   const lastTimeRef = useRef<number>(performance.now());
   const prevShortCircuitRef = useRef(false);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const prevOverloadRef = useRef(false);
 
-  const playTripSound = () => {
-    try {
-      const AudioCtor = window.AudioContext;
-      const context = audioContextRef.current ?? new AudioCtor();
-      audioContextRef.current = context;
-      if (context.state === "suspended") {
-        void context.resume().catch(() => undefined);
-      }
-
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "square";
-      oscillator.frequency.setValueAtTime(180, context.currentTime);
-      oscillator.frequency.exponentialRampToValueAtTime(
-        55,
-        context.currentTime + 0.45,
-      );
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.18, context.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.5);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.52);
-    } catch {
-      // Browsers may block audio until the first user gesture; simulation trip remains active.
+  // Immediately silence buzzer if user mutes sound/buzzer or stops/pauses simulation
+  useEffect(() => {
+    if (!soundEnabled || !buzzerSoundEnabled || simState !== "running") {
+      soundEngine.setBuzzerActive(false, false);
     }
-  };
+  }, [soundEnabled, buzzerSoundEnabled, simState]);
 
   useEffect(() => {
     if (simState === "stopped") {
+      soundEngine.setBuzzerActive(false, false);
       prevCoilsRef.current = new Set();
       prevLatchedCoilsRef.current = new Set();
       prevTimersRef.current = {};
@@ -51,10 +34,12 @@ export function useSimulation() {
         setButtonState(componentId, false);
       }
       prevShortCircuitRef.current = false;
+      prevOverloadRef.current = false;
       useSimStore.getState().clearSimState();
       return;
     }
     if (simState === "paused") {
+      soundEngine.setBuzzerActive(false, false);
       lastTimeRef.current = performance.now();
       return;
     }
@@ -80,6 +65,14 @@ export function useSimulation() {
         deltaMs,
       );
 
+      const prevCoils = prevCoilsRef.current;
+      const coilAdded = Array.from(result.energizedCoils).some(
+        (c) => !prevCoils.has(c),
+      );
+      const coilRemoved = Array.from(prevCoils).some(
+        (c) => !result.energizedCoils.has(c),
+      );
+
       prevCoilsRef.current = result.energizedCoils;
       prevLatchedCoilsRef.current = result.latchedCoils;
       prevTimersRef.current = result.activeTimers;
@@ -91,10 +84,29 @@ export function useSimulation() {
       store.setActiveTimers(result.activeTimers);
       store.setShortCircuit(result.shortCircuit);
 
+      const { soundEnabled: audioOn, buzzerSoundEnabled: buzzerOn } =
+        useUIStore.getState();
+      const buzzerActive = components.some(
+        (c) =>
+          c.type === "BUZZER" &&
+          !c.muted &&
+          result.energizedComponentIds.has(c.id),
+      );
+      soundEngine.setBuzzerActive(buzzerActive, audioOn && buzzerOn);
+
+      if (coilAdded || coilRemoved) {
+        soundEngine.playRelayClick(coilAdded, audioOn);
+      }
+
       if (result.shortCircuit && !prevShortCircuitRef.current) {
-        playTripSound();
+        soundEngine.playTripSound(audioOn);
       }
       prevShortCircuitRef.current = result.shortCircuit;
+
+      if (result.overloadDetected && !prevOverloadRef.current) {
+        soundEngine.playOverloadSound(audioOn);
+      }
+      prevOverloadRef.current = result.overloadDetected;
 
       const faultPresent = result.trippedComponentIds.size > 0;
       const currentSimState = useSimStore.getState();
@@ -156,6 +168,9 @@ export function useSimulation() {
 
     tick();
     const interval = setInterval(tick, Math.max(20, speed));
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      soundEngine.setBuzzerActive(false, false);
+    };
   }, [simState, speed, tripDelayMs]);
 }

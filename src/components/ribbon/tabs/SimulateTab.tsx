@@ -13,8 +13,11 @@ import {
   Stop24Regular,
   Next24Regular,
   Warning24Regular,
+  Speaker224Regular,
+  SpeakerMute24Regular,
 } from "@fluentui/react-icons";
 import { useSimStore } from "../../../store/simStore";
+import { useUIStore } from "../../../store/uiStore";
 import styles from "./Tab.module.css";
 
 export const SimulateTab: React.FC = () => {
@@ -34,6 +37,8 @@ export const SimulateTab: React.FC = () => {
     setSpeed,
     setTripDelayMs,
   } = useSimStore();
+  const { soundEnabled, buzzerSoundEnabled, toggleSound, toggleBuzzerSound } =
+    useUIStore();
 
   return (
     <div className={styles.tabRow}>
@@ -79,6 +84,41 @@ export const SimulateTab: React.FC = () => {
               disabled={simState === "running"}
             >
               Step
+            </ToolbarButton>
+          </Tooltip>
+          <Tooltip
+            content={soundEnabled ? "Mute All Simulation Audio" : "Unmute Simulation Audio"}
+            relationship="label"
+          >
+            <ToolbarButton
+              icon={soundEnabled ? <Speaker224Regular /> : <SpeakerMute24Regular />}
+              appearance={soundEnabled ? "subtle" : "transparent"}
+              onClick={toggleSound}
+            >
+              {soundEnabled ? "Sound" : "Muted"}
+            </ToolbarButton>
+          </Tooltip>
+          <Tooltip
+            content={
+              buzzerSoundEnabled
+                ? "Turn Off Buzzer Sound (keep clicks & fault alerts)"
+                : "Turn On Buzzer Sound"
+            }
+            relationship="label"
+          >
+            <ToolbarButton
+              icon={
+                soundEnabled && buzzerSoundEnabled ? (
+                  <Speaker224Regular />
+                ) : (
+                  <SpeakerMute24Regular />
+                )
+              }
+              appearance={buzzerSoundEnabled ? "subtle" : "transparent"}
+              disabled={!soundEnabled}
+              onClick={toggleBuzzerSound}
+            >
+              {buzzerSoundEnabled ? "Buzzer On" : "Buzzer Off"}
             </ToolbarButton>
           </Tooltip>
         </Toolbar>

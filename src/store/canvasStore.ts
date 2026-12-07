@@ -116,6 +116,7 @@ export interface CanvasComponent {
   loadCurrentAmps?: number; // estimated current drawn by a load
   color?: string; // e.g. for lamps (#00e676, #f44336, #ffb300, #2196f3)
   state?: boolean; // switch or toggle state
+  muted?: boolean; // optional mute for acoustic components (BUZZER)
 }
 
 export interface WirePinRef {

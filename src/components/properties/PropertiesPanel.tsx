@@ -532,6 +532,24 @@ export const PropertiesPanel: React.FC = () => {
           </div>
         )}
 
+        {/* Buzzer Audio Toggle */}
+        {comp!.type === "BUZZER" && (
+          <div className={styles.fieldGroup}>
+            <Label size="small" weight="semibold">
+              Buzzer Sound
+            </Label>
+            <Button
+              size="small"
+              appearance={comp!.muted ? "secondary" : "primary"}
+              onClick={() =>
+                updateComponent(comp!.id, { muted: !comp!.muted })
+              }
+            >
+              {comp!.muted ? "Muted (Silent)" : "Sound On"}
+            </Button>
+          </div>
+        )}
+
         {/* Lamp Color Selector */}
         {isLamp && (
           <div className={styles.fieldGroup}>

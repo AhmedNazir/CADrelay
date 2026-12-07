@@ -19,6 +19,8 @@ interface UIState {
   helpModalOpen: boolean;
   defaultWireColor: string; // '' = theme default
   defaultWireWidth: number;
+  soundEnabled: boolean;
+  buzzerSoundEnabled: boolean;
 
   setActiveTool: (tool: ActiveTool) => void;
   setPlacingComponent: (type: string | null) => void;
@@ -34,6 +36,8 @@ interface UIState {
   setHelpModalOpen: (open: boolean) => void;
   setDefaultWireColor: (color: string) => void;
   setDefaultWireWidth: (width: number) => void;
+  toggleSound: () => void;
+  toggleBuzzerSound: () => void;
 }
 
 export const useUIStore = create<UIState>((set) => ({
@@ -50,6 +54,8 @@ export const useUIStore = create<UIState>((set) => ({
   helpModalOpen: false,
   defaultWireColor: '',
   defaultWireWidth: DEFAULT_WIRE_WIDTH,
+  soundEnabled: true,
+  buzzerSoundEnabled: true,
 
   setActiveTool: (tool) => set({ activeTool: tool, placingComponent: null }),
   setPlacingComponent: (type) =>
@@ -75,4 +81,7 @@ export const useUIStore = create<UIState>((set) => ({
   setHelpModalOpen: (open) => set({ helpModalOpen: open }),
   setDefaultWireColor: (color) => set({ defaultWireColor: color }),
   setDefaultWireWidth: (width) => set({ defaultWireWidth: Math.max(1, Math.min(12, width)) }),
+  toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
+  toggleBuzzerSound: () =>
+    set((s) => ({ buzzerSoundEnabled: !s.buzzerSoundEnabled })),
 }));
