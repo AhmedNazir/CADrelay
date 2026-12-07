@@ -15,7 +15,7 @@ export function renderOutputSymbols({
       case "LAMP": {
         const lampColor = comp.color ?? "#00e676";
         const lit =
-          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
+          isActive && (!comp.blink || Math.floor(simTick / 50) % 2 === 0);
         return (
           <>
             <Line
@@ -58,7 +58,7 @@ export function renderOutputSymbols({
       case "LAMP_AC": {
         const lampColor = comp.color ?? "#00e676";
         const lit =
-          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
+          isActive && (!comp.blink || Math.floor(simTick / 50) % 2 === 0);
         return (
           <>
             <Line
@@ -96,7 +96,7 @@ export function renderOutputSymbols({
       case "LAMP_DC": {
         const lampColor = comp.color ?? "#00e676";
         const lit =
-          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
+          isActive && (!comp.blink || Math.floor(simTick / 50) % 2 === 0);
         return (
           <>
             <Line
