@@ -14,7 +14,7 @@ import {
 } from '@fluentui/react-icons';
 import { useUIStore } from '../../../store/uiStore';
 import { useCanvasStore } from '../../../store/canvasStore';
-import { globalStageRef } from '../../canvas/Canvas';
+import { globalStageRef } from '../../canvas/stageRef';
 import { exportToPNG } from '../../../utils/fileIO';
 import styles from './Tab.module.css';
 

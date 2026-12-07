@@ -2,7 +2,7 @@ import React from "react";
 import { Tooltip, Text } from "@fluentui/react-components";
 import { useUIStore } from "../../../store/uiStore";
 import { useSimStore } from "../../../store/simStore";
-import { CATEGORIES } from "../../palette/ComponentPalette";
+import { CATEGORIES } from "../../palette/paletteCatalog";
 import { ProtectionIcon } from "../../symbols/ProtectionIcons";
 import styles from "./Tab.module.css";
 
