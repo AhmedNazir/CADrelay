@@ -665,6 +665,22 @@ export const TopToolbar: React.FC = () => {
                 </div>
                 <Button
                   size="small"
+                  icon={
+                    soundEnabled ? (
+                      <Speaker220Regular />
+                    ) : (
+                      <SpeakerMute20Regular />
+                    )
+                  }
+                  appearance={soundEnabled ? "primary" : "secondary"}
+                  onClick={toggleSound}
+                >
+                  {soundEnabled
+                    ? "Simulation Audio: On"
+                    : "Simulation Audio: Muted"}
+                </Button>
+                <Button
+                  size="small"
                   appearance={buzzerSoundEnabled ? "primary" : "secondary"}
                   disabled={!soundEnabled}
                   onClick={toggleBuzzerSound}
