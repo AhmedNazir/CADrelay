@@ -442,12 +442,46 @@ export function computeJunctionDots(
         x: stat.x,
         y: stat.y,
         live: stat.live,
-        radius: Math.max(3.5, stat.maxStrokeWidth * 0.75 + 2),
+        radius: Math.max(4.5, stat.maxStrokeWidth * 0.9 + 2.5),
       });
     }
   });
 
   return dots;
+}
+
+export function findConnectedTerminalKeys(
+  wires: WireSegment[],
+  terminalPoints: Array<{ x: number; y: number; key: string }>,
+  tolerance = 2
+): Set<string> {
+  const connected = new Set<string>();
+  if (wires.length === 0 || terminalPoints.length === 0) return connected;
+
+  for (const tp of terminalPoints) {
+    for (const w of wires) {
+      let hit = false;
+      for (let i = 0; i + 3 < w.points.length; i += 2) {
+        const proj = projectPointOnSegment(
+          tp.x,
+          tp.y,
+          w.points[i],
+          w.points[i + 1],
+          w.points[i + 2],
+          w.points[i + 3]
+        );
+        if (proj.dist <= tolerance) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) {
+        connected.add(tp.key);
+        break;
+      }
+    }
+  }
+  return connected;
 }
 
 export function findTerminalAtPoint(

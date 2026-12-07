@@ -31,6 +31,7 @@ interface Props {
   simTick?: number; // for rotating motor animation
   isWireTool?: boolean;
   interactionsDisabled?: boolean;
+  connectedTerminalKeys?: Set<string>;
   onClick: () => void;
   onContextMenu?: () => void;
   onDragEnd: (x: number, y: number) => void;
@@ -91,6 +92,7 @@ export const ElectricalSymbol: React.FC<Props> = ({
   simTick = 0,
   isWireTool = false,
   interactionsDisabled = false,
+  connectedTerminalKeys,
   onClick,
   onContextMenu,
   onDragEnd,
@@ -260,10 +262,10 @@ export const ElectricalSymbol: React.FC<Props> = ({
               : isSimRunning
                 ? isInteractive && interactionsDisabled
                   ? "not-allowed"
-                  : "pointer"
-                : isInteractive
-                  ? "pointer"
-                  : "grab";
+                  : isInteractive
+                    ? "pointer"
+                    : "default"
+                : "pointer";
       }}
       onMouseLeave={(e) => {
         if (isMomentaryButton) releaseMomentaryButton();
@@ -314,28 +316,54 @@ export const ElectricalSymbol: React.FC<Props> = ({
 
       {renderSymbolContent()}
 
-      {/* Subtle terminal connection dots in edit mode */}
-      {simState === "stopped" &&
-        getComponentTerminals({ ...comp, x: 0, y: 0, rotation: 0 }).map(
-          (t, idx) => (
+      {/* Terminal connection dots: bold when connected to a wire, subtle when unconnected in edit mode */}
+      {(() => {
+        const localTerminals = getComponentTerminals({
+          ...comp,
+          x: 0,
+          y: 0,
+          rotation: 0,
+        });
+        const worldTerminals = connectedTerminalKeys
+          ? getComponentTerminals(comp)
+          : [];
+        return localTerminals.map((t, idx) => {
+          const isConnected = Boolean(
+            connectedTerminalKeys &&
+              worldTerminals[idx] &&
+              connectedTerminalKeys.has(worldTerminals[idx].key),
+          );
+          if (!isConnected && simState !== "stopped") return null;
+          return (
             <Circle
               key={`pin-${idx}`}
               x={40 + t.x}
               y={20 + t.y}
-              radius={isWireTool ? 3.2 : 2.2}
+              radius={isConnected ? 4.3 : isWireTool ? 3.2 : 2.2}
               fill={
-                isWireTool
-                  ? isDark
-                    ? "#58a6ffc0"
-                    : "#0969dac0"
-                  : isDark
-                    ? "#58a6ff80"
-                    : "#0969da80"
+                isConnected
+                  ? "#000000"
+                  : isWireTool
+                    ? isDark
+                      ? "#58a6ffc0"
+                      : "#0969dac0"
+                    : isDark
+                      ? "#58a6ff80"
+                      : "#0969da80"
               }
+              stroke={
+                isConnected
+                  ? isDark
+                    ? "#e6edf3"
+                    : "#ffffff"
+                  : undefined
+              }
+              strokeWidth={isConnected ? 1.1 : 0}
               listening={false}
             />
-          ),
-        )}
+          );
+        });
+      })()}
 
       {/* Component tag label (counter-rotated & counter-flipped so text remains horizontal & upright) */}
       <Group

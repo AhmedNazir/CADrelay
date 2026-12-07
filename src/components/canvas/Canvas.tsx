@@ -15,6 +15,7 @@ import { getDefaultComponentTag } from "../../utils/componentTags";
 import {
   buildOrthogonalPoints,
   computeJunctionDots,
+  findConnectedTerminalKeys,
   findNearestWireSnap,
   simplifyPolyline,
 } from "../../utils/wireGeometry";
@@ -431,13 +432,15 @@ export const SchematicCanvas: React.FC = () => {
   }, [showGrid, offset, zoom, stageSize, theme]);
 
   // Show a junction marker wherever separate wires electrically meet.
-  const junctionDots = useMemo(() => {
-    const terminalKeys = new Set(
-      components.flatMap((component) =>
-        getComponentTerminals(component).map((terminal) => terminal.key),
-      ),
+  const { junctionDots, connectedTerminalKeys } = useMemo(() => {
+    const allTerminals = components.flatMap((component) =>
+      getComponentTerminals(component),
     );
-    return computeJunctionDots(wires, terminalKeys, energizedWires);
+    const terminalKeys = new Set(allTerminals.map((terminal) => terminal.key));
+    return {
+      junctionDots: computeJunctionDots(wires, terminalKeys, energizedWires),
+      connectedTerminalKeys: findConnectedTerminalKeys(wires, allTerminals),
+    };
   }, [components, wires, energizedWires]);
 
   const bgColor = theme === "dark" ? "#161b22" : "#ffffff";
@@ -553,13 +556,15 @@ export const SchematicCanvas: React.FC = () => {
               x={dot.x}
               y={dot.y}
               radius={dot.radius}
-              fill={
+              fill={dot.live ? ACTIVE_COLOR : "#000000"}
+              stroke={
                 dot.live
-                  ? ACTIVE_COLOR
+                  ? undefined
                   : theme === "dark"
-                    ? "#f0f6fc"
-                    : "#1f2328"
+                    ? "#e6edf3"
+                    : "#ffffff"
               }
+              strokeWidth={dot.live ? 0 : 1.2}
               shadowColor={dot.live ? "#00e676" : undefined}
               shadowBlur={dot.live ? 6 : 0}
               listening={false}
@@ -655,6 +660,7 @@ export const SchematicCanvas: React.FC = () => {
               simTick={simTick}
               isWireTool={activeTool === "wire"}
               interactionsDisabled={tripPending}
+              connectedTerminalKeys={connectedTerminalKeys}
               onClick={() => {
                 if (isEditing && activeTool !== "wire") setSelected([comp.id]);
               }}
