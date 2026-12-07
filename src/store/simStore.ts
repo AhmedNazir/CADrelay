@@ -19,6 +19,7 @@ interface SimStore {
   faultType: "short" | "overload" | null;
   isShortCircuit: boolean;
   energizedWires: Set<string>;
+  neutralWires: Set<string>;
   energizedCoils: Set<string>;
   energizedComponents: Set<string>;
   activeTimers: Record<string, TimerStatus>;
@@ -38,6 +39,7 @@ interface SimStore {
   setTrippedComponentIds: (ids: Set<string>) => void;
   clearTrippedComponent: (id: string) => void;
   setEnergizedWires: (ids: Set<string>) => void;
+  setNeutralWires: (ids: Set<string>) => void;
   setEnergizedCoils: (ids: Set<string>) => void;
   setEnergizedComponents: (ids: Set<string>) => void;
   setActiveTimers: (timers: Record<string, TimerStatus>) => void;
@@ -53,6 +55,7 @@ export const useSimStore = create<SimStore>((set) => ({
   faultType: null,
   isShortCircuit: false,
   energizedWires: new Set(),
+  neutralWires: new Set(),
   energizedCoils: new Set(),
   energizedComponents: new Set(),
   activeTimers: {},
@@ -63,9 +66,6 @@ export const useSimStore = create<SimStore>((set) => ({
     const ui = useUIStore.getState();
     ui.setActiveTool("select");
     ui.setPlacingComponent(null);
-    if (ui.activeRibbonTab === "insert") {
-      ui.setActiveRibbonTab("home");
-    }
     useCanvasStore.getState().setSelected([]);
     set({ simState: "running" });
   },
@@ -75,9 +75,6 @@ export const useSimStore = create<SimStore>((set) => ({
       const ui = useUIStore.getState();
       ui.setActiveTool("select");
       ui.setPlacingComponent(null);
-      if (ui.activeRibbonTab === "insert") {
-        ui.setActiveRibbonTab("home");
-      }
       useCanvasStore.getState().setSelected([]);
       return { simState: nextState };
     }),
@@ -89,6 +86,7 @@ export const useSimStore = create<SimStore>((set) => ({
       tripPending: false,
       faultType: null,
       energizedWires: new Set(),
+      neutralWires: new Set(),
       energizedCoils: new Set(),
       energizedComponents: new Set(),
       activeTimers: {},
@@ -99,9 +97,6 @@ export const useSimStore = create<SimStore>((set) => ({
     const ui = useUIStore.getState();
     ui.setActiveTool("select");
     ui.setPlacingComponent(null);
-    if (ui.activeRibbonTab === "insert") {
-      ui.setActiveRibbonTab("home");
-    }
     useCanvasStore.getState().setSelected([]);
     set({ simState: "paused" });
   },
@@ -130,6 +125,7 @@ export const useSimStore = create<SimStore>((set) => ({
         : { trippedComponentIds: next };
     }),
   setEnergizedWires: (ids) => set({ energizedWires: ids }),
+  setNeutralWires: (ids) => set({ neutralWires: ids }),
   setEnergizedCoils: (ids) => set({ energizedCoils: ids }),
   setEnergizedComponents: (ids) => set({ energizedComponents: ids }),
   setActiveTimers: (timers) => set({ activeTimers: timers }),
@@ -140,6 +136,7 @@ export const useSimStore = create<SimStore>((set) => ({
       tripPending: false,
       faultType: null,
       energizedWires: new Set(),
+      neutralWires: new Set(),
       energizedCoils: new Set(),
       energizedComponents: new Set(),
       activeTimers: {},

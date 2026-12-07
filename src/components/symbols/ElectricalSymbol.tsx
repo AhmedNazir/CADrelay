@@ -273,6 +273,15 @@ export const ElectricalSymbol: React.FC<Props> = ({
             isWireTool && !isSimRunning ? "crosshair" : "default";
       }}
     >
+      {/* Hit target covering the symbol bounds for reliable selection and interaction */}
+      <Rect
+        x={bounds.left - 4}
+        y={bounds.top - 4}
+        width={bounds.right - bounds.left + 8}
+        height={bounds.bottom - bounds.top + 8}
+        fill="transparent"
+      />
+
       {/* Selection outline */}
       {isSelected && (
         <Rect

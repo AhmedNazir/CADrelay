@@ -87,6 +87,7 @@ export const SchematicCanvas: React.FC = () => {
   const {
     simState,
     energizedWires,
+    neutralWires,
     energizedComponents,
     activeTimers,
     faultWireIds,
@@ -492,7 +493,9 @@ export const SchematicCanvas: React.FC = () => {
           {wires.map((wire) => {
             const fault = faultWireIds.has(wire.id);
             const energized = energizedWires.has(wire.id);
+            const neutral = neutralWires.has(wire.id);
             const selected = selectedIds.includes(wire.id);
+            const neutralGlowColor = "#00b0ff";
             return (
               <Line
                 key={wire.id}
@@ -503,7 +506,9 @@ export const SchematicCanvas: React.FC = () => {
                     ? "#ff1744"
                     : energized
                       ? ACTIVE_COLOR
-                      : wire.color || wireDef
+                      : neutral
+                        ? neutralGlowColor
+                        : wire.color || wireDef
                 }
                 strokeWidth={wire.strokeWidth ?? 2}
                 lineCap="round"
@@ -512,11 +517,15 @@ export const SchematicCanvas: React.FC = () => {
                     ? "#ff1744"
                     : energized
                       ? "#00e676"
-                      : selected
-                        ? SEL_COLOR
-                        : undefined
+                      : neutral
+                        ? neutralGlowColor
+                        : selected
+                          ? SEL_COLOR
+                          : undefined
                 }
-                shadowBlur={fault ? 16 : energized ? 7 : selected ? 4 : 0}
+                shadowBlur={
+                  fault ? 16 : energized || neutral ? 7 : selected ? 4 : 0
+                }
                 onClick={() => {
                   if (isEditing && activeTool !== "wire") setSelected([wire.id]);
                 }}

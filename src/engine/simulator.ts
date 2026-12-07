@@ -12,6 +12,7 @@ export interface SimResult {
   energizedCoils: Set<string>;
   latchedCoils: Set<string>;
   energizedWireIds: Set<string>;
+  neutralWireIds: Set<string>;
   energizedComponentIds: Set<string>;
   faultWireIds: Set<string>;
   trippedComponentIds: Set<string>;
@@ -517,11 +518,15 @@ export function runSimulation(
     }
   }
 
-  // Energized wire detection
+  // Energized wire detection (live and neutral)
   const energizedWireIds = new Set<string>();
+  const neutralWireIds = new Set<string>();
   for (const [wireId, [a, b]] of graph.wireNodeMap) {
     if (liveReachable.has(a) || liveReachable.has(b)) {
       energizedWireIds.add(wireId);
+    }
+    if (neutralReachable.has(a) || neutralReachable.has(b)) {
+      neutralWireIds.add(wireId);
     }
   }
 
@@ -530,6 +535,7 @@ export function runSimulation(
     energizedCoils,
     latchedCoils,
     energizedWireIds,
+    neutralWireIds,
     energizedComponentIds,
     faultWireIds,
     trippedComponentIds,

@@ -104,7 +104,7 @@ export const HelpDialog: React.FC = () => {
             <div className={styles.section}>
               <Text size={300} weight="semibold">🔧 How to Simulate</Text>
               <ul className={styles.list}>
-                <li>Click <strong>Simulate ▶ Play</strong> in the Ribbon to start the live electrical engine.</li>
+                <li>Click <strong>▶ Play</strong> in the top toolbar to start the live electrical engine.</li>
                 <li>Wires connected to live voltage glow green 🟢 with animated glow.</li>
                 <li>Click <strong>Pushbuttons</strong> and <strong>Switches</strong> directly on the canvas to toggle them during simulation!</li>
                 <li>Coils link to auxiliary contacts matching their Tag (e.g. coil <code>KM1</code> closes all <code>KM1</code> NO contacts).</li>

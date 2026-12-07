@@ -1,5 +1,5 @@
 import { FluentProvider, webLightTheme, webDarkTheme } from '@fluentui/react-components';
-import { Ribbon } from './components/ribbon/Ribbon';
+import { TopToolbar } from './components/toolbar/TopToolbar';
 import { SchematicCanvas } from './components/canvas/Canvas';
 import { StatusBar } from './components/StatusBar';
 import { ComponentPalette } from './components/palette/ComponentPalette';
@@ -19,7 +19,7 @@ function App() {
   return (
     <FluentProvider theme={theme === 'dark' ? webDarkTheme : webLightTheme}>
       <div className={`app-shell ${theme}`}>
-        <Ribbon />
+        <TopToolbar />
         <div className="workspace">
           {simState === 'stopped' && <ComponentPalette />}
           <SchematicCanvas />

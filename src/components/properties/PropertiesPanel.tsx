@@ -10,11 +10,9 @@ import {
 } from "@fluentui/react-components";
 import {
   Delete24Regular,
-  Info24Regular,
   ArrowRotateClockwise24Regular,
   FlipHorizontal24Regular,
   FlipVertical24Regular,
-  Flash24Regular,
 } from "@fluentui/react-icons";
 import { useCanvasStore, type RotationAngle } from "../../store/canvasStore";
 import { getProtectionPoleXs } from "../../engine/graph";
@@ -47,16 +45,9 @@ export const PropertiesPanel: React.FC = () => {
     toggleSwitch,
   } = useCanvasStore();
 
-  const {
-    theme,
-    defaultWireColor,
-    defaultWireWidth,
-    setDefaultWireColor,
-    setDefaultWireWidth,
-  } = useUIStore();
+  const { theme } = useUIStore();
   const {
     simState,
-    energizedCoils,
     energizedComponents,
     activeTimers,
     isShortCircuit,
@@ -124,70 +115,7 @@ export const PropertiesPanel: React.FC = () => {
   const availableTags = comp ? getTagSuggestions(comp.type, components) : [];
 
   if (!comp && !wire) {
-    return (
-      <div className={`${styles.panel} ${theme === "dark" ? styles.dark : ""}`}>
-        <div className={styles.header}>
-          <Text size={200} weight="semibold">
-            Inspector
-          </Text>
-        </div>
-        <div className={styles.empty}>
-          <Info24Regular style={{ opacity: 0.3, fontSize: 36 }} />
-          <Text size={200} style={{ opacity: 0.6, textAlign: "center" }}>
-            {simState !== "stopped"
-              ? "Simulation mode active. Wiring, selection, and component editing are disabled."
-              : "Select any component or wire to inspect and edit its parameters."}
-          </Text>
-
-          {simState === "stopped" && (
-            <div className={styles.wireDefaults}>
-              <Text size={200} weight="semibold">
-                Default Wire Style
-              </Text>
-              <Text size={100} style={{ opacity: 0.65 }}>
-                Used for new wires. In Wire mode, click to add bends, then
-                right-click or press Enter to finish. Drag a wire to move it.
-              </Text>
-              <WireStyleEditor
-                color={defaultWireColor}
-                width={defaultWireWidth}
-                onColorChange={setDefaultWireColor}
-                onWidthChange={setDefaultWireWidth}
-              />
-            </div>
-          )}
-
-          {simState !== "stopped" && (
-            <div className={styles.liveBox}>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <Flash24Regular style={{ color: "#00e676" }} />
-                <Text size={200} weight="semibold" style={{ color: "#00e676" }}>
-                  Live Circuit State
-                </Text>
-              </div>
-              <div className={styles.coilList}>
-                {energizedCoils.size === 0 ? (
-                  <Text size={100} style={{ opacity: 0.5 }}>
-                    No coils energized
-                  </Text>
-                ) : (
-                  Array.from(energizedCoils).map((tag) => (
-                    <Badge
-                      key={tag}
-                      appearance="filled"
-                      color="success"
-                      size="small"
-                    >
-                      {tag} (ON)
-                    </Badge>
-                  ))
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+    return null;
   }
 
   if (wire) {

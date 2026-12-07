@@ -11,7 +11,6 @@ interface UIState {
   placingRotation: RotationAngle;
   placingFlipX: boolean;
   placingFlipY: boolean;
-  activeRibbonTab: string;
   zoom: number;
   showGrid: boolean;
   theme: Theme;
@@ -28,7 +27,6 @@ interface UIState {
   rotatePlacing: () => void;
   togglePlacingFlipX: () => void;
   togglePlacingFlipY: () => void;
-  setActiveRibbonTab: (tab: string) => void;
   setZoom: (zoom: number) => void;
   toggleGrid: () => void;
   toggleTheme: () => void;
@@ -46,7 +44,6 @@ export const useUIStore = create<UIState>((set) => ({
   placingRotation: 0,
   placingFlipX: false,
   placingFlipY: false,
-  activeRibbonTab: 'home',
   zoom: 1,
   showGrid: true,
   theme: 'light',
@@ -73,7 +70,6 @@ export const useUIStore = create<UIState>((set) => ({
     })),
   togglePlacingFlipX: () => set((s) => ({ placingFlipX: !s.placingFlipX })),
   togglePlacingFlipY: () => set((s) => ({ placingFlipY: !s.placingFlipY })),
-  setActiveRibbonTab: (tab) => set({ activeRibbonTab: tab }),
   setZoom: (zoom) => set({ zoom: Math.min(3, Math.max(0.2, zoom)) }),
   toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
   toggleTheme: () => set((s) => ({ theme: s.theme === 'light' ? 'dark' : 'light' })),

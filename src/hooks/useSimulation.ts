@@ -81,6 +81,7 @@ export function useSimulation() {
 
       const store = useSimStore.getState();
       store.setEnergizedWires(result.energizedWireIds);
+      store.setNeutralWires(result.neutralWireIds);
       store.setEnergizedCoils(result.energizedCoils);
       store.setEnergizedComponents(result.energizedComponentIds);
       store.setActiveTimers(result.activeTimers);

@@ -1,0 +1,164 @@
+.toolbarContainer {
+  display: flex;
+  flex-direction: column;
+  background: #f3f3f3;
+  border-bottom: 1px solid #d1d1d1;
+  user-select: none;
+}
+
+.toolbarContainer.dark {
+  background: #1f1f1f;
+  border-bottom: 1px solid #3a3a3a;
+}
+
+.titleBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: #0f6cbd;
+  color: #ffffff;
+  min-height: 36px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.appTitle {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.projectName {
+  font-weight: 400;
+  opacity: 0.85;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.simulationControls {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.simButton {
+  min-height: 26px !important;
+  height: 26px !important;
+  min-width: 44px;
+  padding: 0 8px !important;
+  font-size: 12px !important;
+  border-radius: 5px !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  transition: background 120ms ease, border-color 120ms ease !important;
+}
+
+.simButton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.38) !important;
+}
+
+.simButton:disabled {
+  opacity: 0.42;
+}
+
+.simButton svg {
+  color: currentColor;
+}
+
+.controlSeparator {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 2px;
+}
+
+.faultBadge {
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  animation: faultPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes faultPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.65;
+  }
+}
+
+.liveBadge {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.titleHelpBtn {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.titleHelpBtn:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.actionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 8px;
+  min-height: 34px;
+  flex-wrap: wrap;
+}
+
+.actionGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.compactBtn {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 7px !important;
+  font-size: 12px !important;
+}
+
+.popoverBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 220px;
+}
+
+.popoverField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
