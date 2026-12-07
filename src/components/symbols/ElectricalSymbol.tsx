@@ -365,27 +365,48 @@ export const ElectricalSymbol: React.FC<Props> = ({
         });
       })()}
 
-      {/* Component tag label (counter-rotated & counter-flipped so text remains horizontal & upright) */}
-      <Group
-        x={(bounds.left + bounds.right) / 2}
-        y={comp.flipY ? bounds.top - 16 : bounds.bottom + 5}
-        rotation={-rot}
-        scaleX={fx}
-        scaleY={fy}
-      >
-        <Text
-          x={-SYMBOL_W / 2}
-          y={0}
-          width={SYMBOL_W}
-          text={comp.name?.trim() ? comp.name : comp.label}
-          fontSize={10}
-          fontStyle="bold"
-          fill={isDark ? "#b0bec5" : "#37474f"}
-          align="center"
-          fontFamily="'Segoe UI', system-ui, sans-serif"
-          listening={false}
-        />
-      </Group>
+      {/* Component tag label positioned clear of terminal wires */}
+      {(() => {
+        const worldTerminals = getComponentTerminals(comp);
+        const hasVerticalTerminals = worldTerminals.some(
+          (t) => Math.abs(t.y - comp.y) >= Math.abs(t.x - comp.x),
+        );
+        const isQuarterTurn = rot === 90 || rot === 270;
+        const boxHalfW = isQuarterTurn
+          ? (bounds.bottom - bounds.top) / 2
+          : (bounds.right - bounds.left) / 2;
+        const boxHalfH = isQuarterTurn
+          ? Math.min(24, (bounds.right - bounds.left) / 2)
+          : (bounds.bottom - bounds.top) / 2;
+
+        const isDefaultSingleBox =
+          bounds.left === 0 && bounds.right === SYMBOL_W;
+        const labelOffsetX =
+          (isDefaultSingleBox && !isQuarterTurn ? 24 : boxHalfW) + 4;
+
+        return (
+          <Group
+            x={(bounds.left + bounds.right) / 2}
+            y={(bounds.top + bounds.bottom) / 2}
+            rotation={-rot}
+            scaleX={fx}
+            scaleY={fy}
+          >
+            <Text
+              x={hasVerticalTerminals ? labelOffsetX : -SYMBOL_W / 2}
+              y={hasVerticalTerminals ? -6 : boxHalfH + 5}
+              width={hasVerticalTerminals ? 72 : SYMBOL_W}
+              text={comp.name?.trim() ? comp.name : comp.label}
+              fontSize={10}
+              fontStyle="bold"
+              fill={isDark ? "#b0bec5" : "#37474f"}
+              align={hasVerticalTerminals ? "left" : "center"}
+              fontFamily="'Segoe UI', system-ui, sans-serif"
+              listening={false}
+            />
+          </Group>
+        );
+      })()}
     </Group>
   );
 };
