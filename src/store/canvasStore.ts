@@ -122,6 +122,7 @@ export interface CanvasComponent {
   ratedCurrentAmps?: number; // trip threshold for overcurrent protection
   loadCurrentAmps?: number; // estimated current drawn by a load
   color?: string; // e.g. for lamps (#00e676, #f44336, #ffb300, #2196f3)
+  blink?: boolean; // optional blinking mode when lamp is energized
   state?: boolean; // switch or toggle state
   muted?: boolean; // optional mute for acoustic components (BUZZER)
 }

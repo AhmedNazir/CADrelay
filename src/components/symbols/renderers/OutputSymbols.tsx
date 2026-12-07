@@ -14,6 +14,8 @@ export function renderOutputSymbols({
       /* ── Outputs & Actuators ──────────────────────────── */
       case "LAMP": {
         const lampColor = comp.color ?? "#00e676";
+        const lit =
+          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
         return (
           <>
             <Line
@@ -28,19 +30,19 @@ export function renderOutputSymbols({
               radius={14}
               stroke={sc}
               strokeWidth={2}
-              fill={isActive ? lampColor : isDark ? "#222233" : "#fafafa"}
-              shadowColor={isActive ? lampColor : undefined}
-              shadowBlur={isActive ? 14 : 0}
+              fill={lit ? lampColor : isDark ? "#222233" : "#fafafa"}
+              shadowColor={lit ? lampColor : undefined}
+              shadowBlur={lit ? 14 : 0}
             />
             {/* Cross inside lamp */}
             <Line
               points={[30, 10, 50, 30]}
-              stroke={isActive ? "#ffffff" : sc}
+              stroke={lit ? "#ffffff" : sc}
               strokeWidth={2}
             />
             <Line
               points={[30, 30, 50, 10]}
-              stroke={isActive ? "#ffffff" : sc}
+              stroke={lit ? "#ffffff" : sc}
               strokeWidth={2}
             />
             <Line
@@ -55,6 +57,8 @@ export function renderOutputSymbols({
 
       case "LAMP_AC": {
         const lampColor = comp.color ?? "#00e676";
+        const lit =
+          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
         return (
           <>
             <Line
@@ -69,14 +73,14 @@ export function renderOutputSymbols({
               radius={14}
               stroke={sc}
               strokeWidth={2}
-              fill={isActive ? lampColor : isDark ? "#222233" : "#fafafa"}
-              shadowColor={isActive ? lampColor : undefined}
-              shadowBlur={isActive ? 14 : 0}
+              fill={lit ? lampColor : isDark ? "#222233" : "#fafafa"}
+              shadowColor={lit ? lampColor : undefined}
+              shadowBlur={lit ? 14 : 0}
             />
             {/* Sine wave inside for AC */}
             <Line
               points={[30, 20, 35, 12, 40, 20, 45, 28, 50, 20]}
-              stroke={isActive ? "#ffffff" : sc}
+              stroke={lit ? "#ffffff" : sc}
               strokeWidth={2}
             />
             <Line
@@ -91,6 +95,8 @@ export function renderOutputSymbols({
 
       case "LAMP_DC": {
         const lampColor = comp.color ?? "#00e676";
+        const lit =
+          isActive && (!comp.blink || Math.floor(simTick / 20) % 2 === 0);
         return (
           <>
             <Line
@@ -105,9 +111,9 @@ export function renderOutputSymbols({
               radius={14}
               stroke={sc}
               strokeWidth={2}
-              fill={isActive ? lampColor : isDark ? "#222233" : "#fafafa"}
-              shadowColor={isActive ? lampColor : undefined}
-              shadowBlur={isActive ? 14 : 0}
+              fill={lit ? lampColor : isDark ? "#222233" : "#fafafa"}
+              shadowColor={lit ? lampColor : undefined}
+              shadowBlur={lit ? 14 : 0}
             />
             {/* DC symbol: + and - inside */}
             <Text
@@ -118,7 +124,7 @@ export function renderOutputSymbols({
               align="center"
               fontSize={14}
               fontStyle="bold"
-              fill={isActive ? "#ffffff" : sc}
+              fill={lit ? "#ffffff" : sc}
             />
             <Text
               x={32}
@@ -128,7 +134,7 @@ export function renderOutputSymbols({
               align="center"
               fontSize={14}
               fontStyle="bold"
-              fill={isActive ? "#ffffff" : sc}
+              fill={lit ? "#ffffff" : sc}
             />
             <Line
               points={[54, 20, 80, 20]}

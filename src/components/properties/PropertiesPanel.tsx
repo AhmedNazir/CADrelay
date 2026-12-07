@@ -121,7 +121,10 @@ export const PropertiesPanel: React.FC = () => {
     Boolean(comp?.type.startsWith("CONTACTOR_"));
 
   const isTimer = comp?.type === "TIMER_TON" || comp?.type === "TIMER_TOF";
-  const isLamp = comp?.type === "LAMP";
+  const isLamp =
+    comp?.type === "LAMP" ||
+    comp?.type === "LAMP_AC" ||
+    comp?.type === "LAMP_DC";
   const isPushbutton =
     comp?.type === "PUSHBUTTON_NO" || comp?.type === "PUSHBUTTON_NC";
   const isSwitch =
@@ -673,6 +676,26 @@ export const PropertiesPanel: React.FC = () => {
                   title={c.name}
                 />
               ))}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginTop: 6,
+              }}
+            >
+              <Label size="small" weight="semibold">
+                Blinking
+              </Label>
+              <Switch
+                label={comp!.blink ? "On" : "Off"}
+                checked={Boolean(comp!.blink)}
+                disabled={simState !== "stopped"}
+                onChange={(_, d) =>
+                  updateComponent(comp!.id, { blink: d.checked })
+                }
+              />
             </div>
           </div>
         )}

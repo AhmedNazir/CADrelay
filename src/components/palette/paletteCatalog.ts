@@ -475,21 +475,7 @@ const CATEGORY_DEFINITIONS: PaletteCategory[] = [
         label: "Indicator Lamp",
         symbol: "💡 Lamp",
         color: "#00e676",
-        desc: "Pilot Indicator Light",
-      },
-      {
-        type: "LAMP_AC",
-        label: "AC Indicator Lamp",
-        symbol: "∼ Lamp",
-        color: "#00e676",
-        desc: "AC Pilot Indicator Light",
-      },
-      {
-        type: "LAMP_DC",
-        label: "DC Indicator Lamp",
-        symbol: "+− Lamp",
-        color: "#00e676",
-        desc: "DC Pilot Indicator Light",
+        desc: "Pilot Indicator Light (AC / DC)",
       },
       {
         type: "MOTOR_1P",
