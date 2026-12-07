@@ -46,7 +46,14 @@ export const PropertiesPanel: React.FC = () => {
     toggleSwitch,
   } = useCanvasStore();
 
-  const { theme } = useUIStore();
+  const {
+    theme,
+    activeTool,
+    defaultWireColor,
+    defaultWireWidth,
+    setDefaultWireColor,
+    setDefaultWireWidth,
+  } = useUIStore();
   const {
     simState,
     energizedComponents,
@@ -123,6 +130,35 @@ export const PropertiesPanel: React.FC = () => {
   const availableTags = comp ? getTagSuggestions(comp.type, components) : [];
 
   if (!comp && !wire) {
+    if (activeTool === "wire" && simState === "stopped") {
+      return (
+        <div
+          className={`${styles.panel} ${theme === "dark" ? styles.dark : ""}`}
+        >
+          <div className={styles.header}>
+            <Text size={200} weight="semibold">
+              Wire Style
+            </Text>
+            <Badge appearance="outline" color="informative" size="small">
+              WIRE TOOL
+            </Badge>
+          </div>
+          <div className={styles.body}>
+            <Text size={100} style={{ opacity: 0.7 }}>
+              Default style for new wires. Click a terminal or wire to connect,
+              click grid to add bends, Space to flip bend, Esc to cancel.
+            </Text>
+            <Divider />
+            <WireStyleEditor
+              color={defaultWireColor}
+              width={defaultWireWidth}
+              onColorChange={setDefaultWireColor}
+              onWidthChange={setDefaultWireWidth}
+            />
+          </div>
+        </div>
+      );
+    }
     return null;
   }
 
