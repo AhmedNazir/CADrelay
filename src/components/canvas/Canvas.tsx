@@ -5,12 +5,15 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { Stage, Layer, Line, Rect, Circle, Group } from "react-konva";
+import { Stage, Layer, Line, Rect, Circle, Group, Text } from "react-konva";
 import { useCanvasStore } from "../../store/canvasStore";
 import { useUIStore } from "../../store/uiStore";
 import { useSimStore } from "../../store/simStore";
 import { snapPoint, GRID_SIZE } from "../../utils/snapGrid";
-import { getComponentTerminals } from "../../engine/graph";
+import {
+  getComponentTerminals,
+  computeAuxTerminalNumbers,
+} from "../../engine/graph";
 import { getDefaultComponentTag } from "../../utils/componentTags";
 import {
   buildOrthogonalPoints,
@@ -19,6 +22,7 @@ import {
   findNearestWireSnap,
   simplifyPolyline,
 } from "../../utils/wireGeometry";
+import { getWireFerruleAnchor } from "../../utils/ferruleNumbering";
 import { ElectricalSymbol } from "../symbols/ElectricalSymbol";
 import type { ComponentType } from "../../store/canvasStore";
 import { setGlobalStageRef } from "./stageRef";
@@ -81,6 +85,11 @@ export const SchematicCanvas: React.FC = () => {
     theme,
     defaultWireColor,
     defaultWireWidth,
+    showFerrules,
+    showSymbolIds,
+    showSymbolNames,
+    showTerminalNumbers,
+    showJunctionDots,
     setActiveTool,
     setPlacingComponent,
   } = useUIStore();
@@ -432,16 +441,20 @@ export const SchematicCanvas: React.FC = () => {
   }, [showGrid, offset, zoom, stageSize, theme]);
 
   // Show a junction marker wherever separate wires electrically meet.
-  const { junctionDots, connectedTerminalKeys } = useMemo(() => {
-    const allTerminals = components.flatMap((component) =>
-      getComponentTerminals(component),
-    );
-    const terminalKeys = new Set(allTerminals.map((terminal) => terminal.key));
-    return {
-      junctionDots: computeJunctionDots(wires, terminalKeys, energizedWires),
-      connectedTerminalKeys: findConnectedTerminalKeys(wires, allTerminals),
-    };
-  }, [components, wires, energizedWires]);
+  const { junctionDots, connectedTerminalKeys, auxTerminalMap } =
+    useMemo(() => {
+      const allTerminals = components.flatMap((component) =>
+        getComponentTerminals(component),
+      );
+      const terminalKeys = new Set(
+        allTerminals.map((terminal) => terminal.key),
+      );
+      return {
+        junctionDots: computeJunctionDots(wires, terminalKeys, energizedWires),
+        connectedTerminalKeys: findConnectedTerminalKeys(wires, allTerminals),
+        auxTerminalMap: computeAuxTerminalNumbers(components),
+      };
+    }, [components, wires, energizedWires]);
 
   const bgColor = theme === "dark" ? "#161b22" : "#ffffff";
   const wireDef = theme === "dark" ? "#d0d7de" : "#24292f";
@@ -529,10 +542,43 @@ export const SchematicCanvas: React.FC = () => {
                 shadowBlur={
                   fault ? 16 : energized || neutral ? 7 : selected ? 4 : 0
                 }
-                onClick={() => {
-                  if (isEditing && activeTool !== "wire") setSelected([wire.id]);
+                onMouseDown={(e) => {
+                  if (isEditing && activeTool !== "wire" && e.evt.button === 0) {
+                    e.cancelBubble = true;
+                    setSelected([wire.id]);
+                  }
                 }}
-                hitStrokeWidth={Math.max(wire.strokeWidth ?? 2, 14 / zoom)}
+                onClick={(e) => {
+                  if (isEditing && activeTool !== "wire") {
+                    e.cancelBubble = true;
+                    setSelected([wire.id]);
+                  }
+                }}
+                onContextMenu={(e) => {
+                  if (isEditing && activeTool !== "wire") {
+                    e.evt.preventDefault();
+                    e.cancelBubble = true;
+                    setSelected([wire.id]);
+                  }
+                }}
+                onMouseEnter={(e) => {
+                  if (isEditing && activeTool !== "wire") {
+                    const container = e.target.getStage()?.container();
+                    if (container) container.style.cursor = "pointer";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  const container = e.target.getStage()?.container();
+                  if (container) {
+                    container.style.cursor =
+                      activeTool === "wire" && isEditing
+                        ? "crosshair"
+                        : activeTool === "place" && isEditing
+                          ? "copy"
+                          : "default";
+                  }
+                }}
+                hitStrokeWidth={Math.max(wire.strokeWidth ?? 2, 16 / zoom)}
                 draggable={activeTool === "select" && isEditing}
                 onDragMove={(e) => {
                   const [x, y] = snapPoint(e.target.x(), e.target.y());
@@ -549,8 +595,41 @@ export const SchematicCanvas: React.FC = () => {
             );
           })}
 
+          {/* Wire Ferrule Numbers (italic, beside wire) */}
+          {showFerrules &&
+            wires.map((wire) => {
+              const label = wire.ferrule?.trim();
+              if (!label) return null;
+              const anchor = getWireFerruleAnchor(wire.points);
+              const isVerticalWire = anchor.angleDeg === 90;
+              return (
+                <Text
+                  key={`ferrule-${wire.id}`}
+                  x={isVerticalWire ? anchor.x + 5 : anchor.x - 20}
+                  y={isVerticalWire ? anchor.y - 6 : anchor.y - 13}
+                  width={40}
+                  text={label}
+                  fontSize={9.5}
+                  fontStyle="italic"
+                  align={isVerticalWire ? "left" : "center"}
+                  fill={
+                    wire.ferruleManual
+                      ? theme === "dark"
+                        ? "#fbbf24"
+                        : "#b45309"
+                      : theme === "dark"
+                        ? "#93c5fd"
+                        : "#0369a1"
+                  }
+                  fontFamily="'Segoe UI', system-ui, sans-serif"
+                  listening={false}
+                />
+              );
+            })}
+
           {/* Junction Dots */}
-          {junctionDots.map((dot, idx) => (
+          {showJunctionDots &&
+            junctionDots.map((dot, idx) => (
             <Circle
               key={`dot-${idx}`}
               x={dot.x}
@@ -661,6 +740,11 @@ export const SchematicCanvas: React.FC = () => {
               isWireTool={activeTool === "wire"}
               interactionsDisabled={tripPending}
               connectedTerminalKeys={connectedTerminalKeys}
+              terminalNames={auxTerminalMap.get(comp.id)}
+              showSymbolId={showSymbolIds}
+              showSymbolName={showSymbolNames}
+              showTerminalNumbers={showTerminalNumbers}
+              showJunctionDots={showJunctionDots}
               onClick={() => {
                 if (isEditing && activeTool !== "wire") setSelected([comp.id]);
               }}

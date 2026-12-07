@@ -5,6 +5,11 @@ import {
   getWireEndpoints,
   updateWireEndpoints,
 } from "../utils/wireGeometry";
+import {
+  computeAutoFerrules,
+  type FerruleStandard,
+} from "../utils/ferruleNumbering";
+import { useUIStore } from "./uiStore";
 import { snapPoint, snapToGrid } from "../utils/snapGrid";
 
 export type ComponentType =
@@ -108,6 +113,8 @@ export interface CanvasComponent {
   y: number;
   label: string; // Connection / link tag (e.g. KM1, KT1)
   name?: string; // Display name shown on the canvas (falls back to label if empty)
+  showLabel?: boolean; // Whether tag name is visible on canvas (default true)
+  showName?: boolean; // Whether item name is visible on canvas (default true)
   rotation?: RotationAngle;
   flipX?: boolean;
   flipY?: boolean;
@@ -129,6 +136,8 @@ export interface WireSegment {
   points: number[]; // [x1, y1, ..., x2, y2]
   color?: string;
   strokeWidth?: number;
+  ferrule?: string;
+  ferruleManual?: boolean;
   startPin?: WirePinRef;
   endPin?: WirePinRef;
 }
@@ -170,6 +179,11 @@ interface CanvasState {
   moveWire: (id: string, deltaX: number, deltaY: number) => void;
   updateWire: (id: string, updates: Partial<WireSegment>) => void;
   updateWires: (ids: string[], updates: Partial<WireSegment>) => void;
+  autoNumberFerrules: (
+    standard: FerruleStandard,
+    overwriteManual?: boolean,
+  ) => void;
+  clearFerrules: () => void;
   setSelected: (ids: string[]) => void;
   setButtonState: (id: string, pressed: boolean) => void;
   setSwitchState: (id: string, closed: boolean) => void;
@@ -186,6 +200,19 @@ interface CanvasState {
 }
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
+
+function applyAutoFerrulesToWires(
+  components: CanvasComponent[],
+  wires: WireSegment[],
+  standard: FerruleStandard,
+): WireSegment[] {
+  if (wires.length === 0) return wires;
+  const map = computeAutoFerrules(components, wires, standard);
+  return wires.map((w) => {
+    if (w.ferruleManual) return w;
+    return { ...w, ferrule: map.get(w.id), ferruleManual: false };
+  });
+}
 
 const snapComponent = (comp: CanvasComponent): CanvasComponent => {
   const [x, y] = snapPoint(comp.x, comp.y);
@@ -351,9 +378,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     if (!selectedIds.length) return;
     get()._pushHistory();
     const removedSet = new Set(selectedIds);
-    set((s) => ({
-      components: s.components.filter((c) => !removedSet.has(c.id)),
-      wires: s.wires
+    set((s) => {
+      const nextComponents = s.components.filter((c) => !removedSet.has(c.id));
+      const remainingWires = s.wires
         .filter((w) => !removedSet.has(w.id))
         .map((w) => {
           const dropStart =
@@ -365,9 +392,17 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
             startPin: dropStart ? undefined : w.startPin,
             endPin: dropEnd ? undefined : w.endPin,
           };
-        }),
-      selectedIds: [],
-    }));
+        });
+      return {
+        components: nextComponents,
+        wires: applyAutoFerrulesToWires(
+          nextComponents,
+          remainingWires,
+          useUIStore.getState().ferruleStandard,
+        ),
+        selectedIds: [],
+      };
+    });
   },
 
   addWire: (wire) => get().addWires([wire]),
@@ -413,7 +448,13 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     });
 
     get()._pushHistory();
-    set((s) => ({ wires: [...s.wires, ...enriched] }));
+    set((s) => ({
+      wires: applyAutoFerrulesToWires(
+        s.components,
+        [...s.wires, ...enriched],
+        useUIStore.getState().ferruleStandard,
+      ),
+    }));
   },
 
   moveWire: (id, deltaX, deltaY) => {
@@ -456,6 +497,29 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
       wires: s.wires.map((w) =>
         idSet.has(w.id) ? snapWire({ ...w, ...updates }) : w,
       ),
+    }));
+  },
+
+  autoNumberFerrules: (standard, overwriteManual = false) => {
+    const { components, wires } = get();
+    const map = computeAutoFerrules(components, wires, standard);
+    get()._pushHistory();
+    set({
+      wires: wires.map((w) => {
+        if (w.ferruleManual && !overwriteManual) return w;
+        return { ...w, ferrule: map.get(w.id), ferruleManual: false };
+      }),
+    });
+  },
+
+  clearFerrules: () => {
+    get()._pushHistory();
+    set((s) => ({
+      wires: s.wires.map((w) => ({
+        ...w,
+        ferrule: undefined,
+        ferruleManual: undefined,
+      })),
     }));
   },
 

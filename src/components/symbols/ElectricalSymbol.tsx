@@ -32,6 +32,11 @@ interface Props {
   isWireTool?: boolean;
   interactionsDisabled?: boolean;
   connectedTerminalKeys?: Set<string>;
+  terminalNames?: [string, string];
+  showSymbolId?: boolean;
+  showSymbolName?: boolean;
+  showTerminalNumbers?: boolean;
+  showJunctionDots?: boolean;
   onClick: () => void;
   onContextMenu?: () => void;
   onDragEnd: (x: number, y: number) => void;
@@ -93,6 +98,11 @@ export const ElectricalSymbol: React.FC<Props> = ({
   isWireTool = false,
   interactionsDisabled = false,
   connectedTerminalKeys,
+  terminalNames,
+  showSymbolId = true,
+  showSymbolName = true,
+  showTerminalNumbers = true,
+  showJunctionDots = true,
   onClick,
   onContextMenu,
   onDragEnd,
@@ -316,7 +326,7 @@ export const ElectricalSymbol: React.FC<Props> = ({
 
       {renderSymbolContent()}
 
-      {/* Terminal connection dots: bold when connected to a wire, subtle when unconnected in edit mode */}
+      {/* Terminal connection dots & IEC terminal numbers */}
       {(() => {
         const localTerminals = getComponentTerminals({
           ...comp,
@@ -324,43 +334,76 @@ export const ElectricalSymbol: React.FC<Props> = ({
           y: 0,
           rotation: 0,
         });
-        const worldTerminals = connectedTerminalKeys
-          ? getComponentTerminals(comp)
-          : [];
+        const worldTerminals = getComponentTerminals(comp);
+        const isRail =
+          comp.type.startsWith("POWER_RAIL_") ||
+          comp.type === "POWER_AC_N" ||
+          comp.type.startsWith("POWER_DC_");
+
         return localTerminals.map((t, idx) => {
+          const worldT = worldTerminals[idx];
           const isConnected = Boolean(
             connectedTerminalKeys &&
-              worldTerminals[idx] &&
-              connectedTerminalKeys.has(worldTerminals[idx].key),
+              worldT &&
+              connectedTerminalKeys.has(worldT.key),
           );
-          if (!isConnected && simState !== "stopped") return null;
+          const showConnectedDot = isConnected && showJunctionDots;
+          const dx = worldT ? worldT.x - comp.x : t.x;
+          const dy = worldT ? worldT.y - comp.y : t.y;
+          const isVerticalPin = Math.abs(dy) >= Math.abs(dx);
+
           return (
-            <Circle
-              key={`pin-${idx}`}
-              x={40 + t.x}
-              y={20 + t.y}
-              radius={isConnected ? 4.3 : isWireTool ? 3.2 : 2.2}
-              fill={
-                isConnected
-                  ? "#000000"
-                  : isWireTool
-                    ? isDark
-                      ? "#58a6ffc0"
-                      : "#0969dac0"
-                    : isDark
-                      ? "#58a6ff80"
-                      : "#0969da80"
-              }
-              stroke={
-                isConnected
-                  ? isDark
-                    ? "#e6edf3"
-                    : "#ffffff"
-                  : undefined
-              }
-              strokeWidth={isConnected ? 1.1 : 0}
-              listening={false}
-            />
+            <React.Fragment key={`pin-${idx}`}>
+              {(showConnectedDot || simState === "stopped") && (
+                <Circle
+                  x={40 + t.x}
+                  y={20 + t.y}
+                  radius={showConnectedDot ? 4.3 : isWireTool ? 3.2 : 2.2}
+                  fill={
+                    showConnectedDot
+                      ? "#000000"
+                      : isWireTool
+                        ? isDark
+                          ? "#58a6ffc0"
+                          : "#0969dac0"
+                        : isDark
+                          ? "#58a6ff80"
+                          : "#0969da80"
+                  }
+                  stroke={
+                    showConnectedDot
+                      ? isDark
+                        ? "#e6edf3"
+                        : "#ffffff"
+                      : undefined
+                  }
+                  strokeWidth={showConnectedDot ? 1.1 : 0}
+                  listening={false}
+                />
+              )}
+              {!isRail && showTerminalNumbers && (
+                <Group
+                  x={40 + t.x}
+                  y={20 + t.y}
+                  rotation={-rot}
+                  scaleX={fx}
+                  scaleY={fy}
+                >
+                  <Text
+                    x={isVerticalPin ? -17 : dx < 0 ? 4 : -22}
+                    y={isVerticalPin ? (dy < 0 ? 4 : -13) : -12}
+                    width={18}
+                    text={terminalNames?.[idx] ?? t.name}
+                    fontSize={8.5}
+                    fontStyle="bold"
+                    fill={isDark ? "#8b949e" : "#57606a"}
+                    align={isVerticalPin ? "right" : dx < 0 ? "left" : "right"}
+                    fontFamily="'Segoe UI', system-ui, sans-serif"
+                    listening={false}
+                  />
+                </Group>
+              )}
+            </React.Fragment>
           );
         });
       })()}
@@ -384,6 +427,28 @@ export const ElectricalSymbol: React.FC<Props> = ({
         const labelOffsetX =
           (isDefaultSingleBox && !isQuarterTurn ? 24 : boxHalfW) + 4;
 
+        const trimmedName =
+          showSymbolName && comp.showName !== false
+            ? (comp.name?.trim() ?? "")
+            : "";
+        const trimmedLabel =
+          showSymbolId && comp.showLabel !== false
+            ? (comp.label?.trim() ?? "")
+            : "";
+        const showBoth =
+          Boolean(trimmedName) &&
+          Boolean(trimmedLabel) &&
+          trimmedName.toLowerCase() !== trimmedLabel.toLowerCase();
+        const primaryText = trimmedLabel || trimmedName;
+        const textX = hasVerticalTerminals ? labelOffsetX : -SYMBOL_W / 2;
+        const textWidth = hasVerticalTerminals ? 88 : SYMBOL_W;
+        const textAlign = hasVerticalTerminals ? "left" : "center";
+        const primaryY = hasVerticalTerminals
+          ? showBoth
+            ? -11
+            : -6
+          : boxHalfH + 5;
+
         return (
           <Group
             x={(bounds.left + bounds.right) / 2}
@@ -392,18 +457,33 @@ export const ElectricalSymbol: React.FC<Props> = ({
             scaleX={fx}
             scaleY={fy}
           >
-            <Text
-              x={hasVerticalTerminals ? labelOffsetX : -SYMBOL_W / 2}
-              y={hasVerticalTerminals ? -6 : boxHalfH + 5}
-              width={hasVerticalTerminals ? 72 : SYMBOL_W}
-              text={comp.name?.trim() ? comp.name : comp.label}
-              fontSize={10}
-              fontStyle="bold"
-              fill={isDark ? "#b0bec5" : "#37474f"}
-              align={hasVerticalTerminals ? "left" : "center"}
-              fontFamily="'Segoe UI', system-ui, sans-serif"
-              listening={false}
-            />
+            {primaryText && (
+              <Text
+                x={textX}
+                y={primaryY}
+                width={textWidth}
+                text={primaryText}
+                fontSize={10}
+                fontStyle="bold"
+                fill={isDark ? "#b0bec5" : "#37474f"}
+                align={textAlign}
+                fontFamily="'Segoe UI', system-ui, sans-serif"
+                listening={false}
+              />
+            )}
+            {showBoth && (
+              <Text
+                x={textX}
+                y={primaryY + 11}
+                width={textWidth}
+                text={trimmedName}
+                fontSize={9}
+                fill={isDark ? "#8b949e" : "#57606a"}
+                align={textAlign}
+                fontFamily="'Segoe UI', system-ui, sans-serif"
+                listening={false}
+              />
+            )}
           </Group>
         );
       })()}

@@ -11,6 +11,7 @@ import {
   Slider,
   Text,
   Button,
+  Switch,
 } from "@fluentui/react-components";
 import {
   New20Regular,
@@ -43,6 +44,8 @@ import {
   Speaker220Regular,
   SpeakerMute20Regular,
   Settings20Regular,
+  NumberSymbol20Regular,
+  Eye20Regular,
 } from "@fluentui/react-icons";
 import { useUIStore } from "../../store/uiStore";
 import { useSimStore } from "../../store/simStore";
@@ -69,8 +72,13 @@ export const TopToolbar: React.FC = () => {
     buzzerSoundEnabled,
     toggleSound,
     toggleBuzzerSound,
+    ferruleStandard,
+    setFerruleStandard,
+    showFerrules,
+    toggleFerrules,
     setExamplesModalOpen,
     setHelpModalOpen,
+    setDisplayModalOpen,
   } = useUIStore();
 
   const {
@@ -86,6 +94,8 @@ export const TopToolbar: React.FC = () => {
     rotateSelected,
     mirrorSelected,
     duplicateSelected,
+    autoNumberFerrules,
+    clearFerrules,
   } = useCanvasStore();
 
   const {
@@ -392,6 +402,87 @@ export const TopToolbar: React.FC = () => {
                   onClick={removeSelected}
                 />
               </Tooltip>
+
+              <ToolbarDivider />
+              <Popover positioning="below-start">
+                <PopoverTrigger disableButtonEnhancement>
+                  <Tooltip
+                    content={`Ferrule Numbering (${ferruleStandard})`}
+                    relationship="label"
+                  >
+                    <ToolbarButton
+                      className={styles.compactBtn}
+                      icon={<NumberSymbol20Regular />}
+                    >
+                      Ferrule ({ferruleStandard})
+                    </ToolbarButton>
+                  </Tooltip>
+                </PopoverTrigger>
+                <PopoverSurface>
+                  <div className={styles.popoverBody}>
+                    <div className={styles.popoverField}>
+                      <Text size={100} weight="semibold">
+                        Standard
+                      </Text>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <Button
+                          size="small"
+                          appearance={
+                            ferruleStandard === "IEC" ? "primary" : "secondary"
+                          }
+                          onClick={() => {
+                            setFerruleStandard("IEC");
+                            autoNumberFerrules("IEC", false);
+                          }}
+                        >
+                          IEC (1, 2, 3...)
+                        </Button>
+                        <Button
+                          size="small"
+                          appearance={
+                            ferruleStandard === "IEEE" ? "primary" : "secondary"
+                          }
+                          onClick={() => {
+                            setFerruleStandard("IEEE");
+                            autoNumberFerrules("IEEE", false);
+                          }}
+                        >
+                          IEEE (101, 201...)
+                        </Button>
+                      </div>
+                    </div>
+                    <Switch
+                      label="Show Ferrules"
+                      checked={showFerrules}
+                      onChange={toggleFerrules}
+                    />
+                    <Button
+                      size="small"
+                      appearance="primary"
+                      disabled={wires.length === 0}
+                      onClick={() => autoNumberFerrules(ferruleStandard, false)}
+                    >
+                      Auto Number ({ferruleStandard})
+                    </Button>
+                    <Button
+                      size="small"
+                      appearance="secondary"
+                      disabled={wires.length === 0}
+                      onClick={() => autoNumberFerrules(ferruleStandard, true)}
+                    >
+                      Renumber All (Overwrite Manual)
+                    </Button>
+                    <Button
+                      size="small"
+                      appearance="subtle"
+                      disabled={wires.length === 0}
+                      onClick={clearFerrules}
+                    >
+                      Clear All Ferrules
+                    </Button>
+                  </div>
+                </PopoverSurface>
+              </Popover>
             </>
           )}
         </Toolbar>
@@ -423,6 +514,18 @@ export const TopToolbar: React.FC = () => {
           </Tooltip>
 
           <ToolbarDivider />
+          <Tooltip
+            content="Display & Visibility (Ferrules, Symbol ID/Name, Terminals, Joints)"
+            relationship="label"
+          >
+            <ToolbarButton
+              className={styles.compactBtn}
+              icon={<Eye20Regular />}
+              onClick={() => setDisplayModalOpen(true)}
+            >
+              Display
+            </ToolbarButton>
+          </Tooltip>
           <Tooltip content="Toggle Grid" relationship="label">
             <ToolbarButton
               className={styles.compactBtn}

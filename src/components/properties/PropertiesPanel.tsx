@@ -7,6 +7,7 @@ import {
   Badge,
   Divider,
   SpinButton,
+  Switch,
 } from "@fluentui/react-components";
 import {
   Delete24Regular,
@@ -65,6 +66,7 @@ export const PropertiesPanel: React.FC = () => {
 
   const [label, setLabel] = useState("");
   const [itemName, setItemName] = useState("");
+  const [ferruleText, setFerruleText] = useState("");
   const [timerDelay, setTimerDelay] = useState(2000);
   const [ratedCurrentAmps, setRatedCurrentAmps] = useState(16);
   const [loadCurrentAmps, setLoadCurrentAmps] = useState(0.1);
@@ -90,6 +92,12 @@ export const PropertiesPanel: React.FC = () => {
     comp?.ratedCurrentAmps,
     comp?.loadCurrentAmps,
   ]);
+
+  useEffect(() => {
+    if (wire) {
+      setFerruleText(wire.ferrule ?? "");
+    }
+  }, [selId, wire?.ferrule]);
 
   const isContact =
     comp?.type === "NO_CONTACT" ||
@@ -156,6 +164,47 @@ export const PropertiesPanel: React.FC = () => {
           </div>
           {simState === "stopped" && (
             <>
+              <Divider />
+              <div className={styles.fieldGroup}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Label size="small" weight="semibold">
+                    Ferrule Number
+                  </Label>
+                  {wire.ferruleManual && (
+                    <Badge appearance="outline" color="warning" size="small">
+                      MANUAL
+                    </Badge>
+                  )}
+                </div>
+                <Input
+                  size="small"
+                  placeholder="e.g. L1, N, 1, 101..."
+                  value={ferruleText}
+                  onChange={(_, d) => setFerruleText(d.value)}
+                  onBlur={() => {
+                    const trimmed = ferruleText.trim();
+                    updateWire(wire.id, {
+                      ferrule: trimmed || undefined,
+                      ferruleManual: Boolean(trimmed),
+                    });
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const trimmed = ferruleText.trim();
+                      updateWire(wire.id, {
+                        ferrule: trimmed || undefined,
+                        ferruleManual: Boolean(trimmed),
+                      });
+                    }
+                  }}
+                />
+              </div>
               <Divider />
               <WireStyleEditor
                 color={wire.color ?? ""}
@@ -264,15 +313,25 @@ export const PropertiesPanel: React.FC = () => {
 
         <Divider />
 
-        {/* Item Name (Display Name on Canvas) */}
+        {/* Symbol Name (Descriptive Label on Schematic) */}
         <div className={styles.fieldGroup}>
-          <Label size="small" weight="semibold">
-            Item Name (Display)
-          </Label>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <Label size="small" weight="semibold">
+              Symbol Name
+            </Label>
+            <Switch
+              label="Show"
+              checked={comp!.showName !== false}
+              disabled={simState !== "stopped"}
+              onChange={(_, d) =>
+                updateComponent(comp!.id, { showName: d.checked })
+              }
+            />
+          </div>
           <Input
             size="small"
             disabled={simState !== "stopped"}
-            placeholder={comp!.label || "Symbol display name..."}
+            placeholder="e.g. Start Motor, Main Supply..."
             value={itemName}
             onChange={(_, d) => setItemName(d.value)}
             onBlur={() => updateComponent(comp!.id, { name: itemName })}
@@ -283,21 +342,25 @@ export const PropertiesPanel: React.FC = () => {
           />
         </div>
 
-        {/* Tag Name (Connection / Simulation Link) */}
+        {/* Symbol ID (IEC Reference Designation / Link Tag) */}
         <div className={styles.fieldGroup}>
-          <Label size="small" weight="semibold">
-            {comp!.type === "TIMER_NO_CONTACT" ||
-            comp!.type === "TIMER_NC_CONTACT"
-              ? "Tag Name (Link to Timer)"
-              : comp!.type === "THERMAL_OVERLOAD"
-                ? "Tag Name (Link to Overload Relay)"
-                : isContact
-                  ? "Tag Name (Link to Coil/Contactor)"
-                  : "Tag Name (Connection)"}
-          </Label>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <Label size="small" weight="semibold">
+              Symbol ID
+            </Label>
+            <Switch
+              label="Show"
+              checked={comp!.showLabel !== false}
+              disabled={simState !== "stopped"}
+              onChange={(_, d) =>
+                updateComponent(comp!.id, { showLabel: d.checked })
+              }
+            />
+          </div>
           <Input
             size="small"
             disabled={simState !== "stopped"}
+            placeholder="e.g. KM1, Q1, S1..."
             value={label}
             onChange={(_, d) => setLabel(d.value)}
             onBlur={() => updateComponent(comp!.id, { label })}

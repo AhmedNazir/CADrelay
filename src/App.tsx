@@ -6,6 +6,7 @@ import { ComponentPalette } from './components/palette/ComponentPalette';
 import { PropertiesPanel } from './components/properties/PropertiesPanel';
 import { ExamplesDialog } from './components/dialogs/ExamplesDialog';
 import { HelpDialog } from './components/dialogs/HelpDialog';
+import { DisplayDialog } from './components/dialogs/DisplayDialog';
 import { useUIStore } from './store/uiStore';
 import { useSimStore } from './store/simStore';
 import { useSimulation } from './hooks/useSimulation';
@@ -28,6 +29,7 @@ function App() {
         <StatusBar />
         <ExamplesDialog />
         <HelpDialog />
+        <DisplayDialog />
       </div>
     </FluentProvider>
   );
