@@ -1,19 +1,47 @@
 import type { CanvasComponent, WireSegment } from '../store/canvasStore';
+import type { FerruleStandard } from './ferruleNumbering';
+
+export interface ProjectSettings {
+  ferruleStandard?: FerruleStandard;
+  showFerrules?: boolean;
+  showSymbolIds?: boolean;
+  showSymbolNames?: boolean;
+  showTerminalNumbers?: boolean;
+  showJunctionDots?: boolean;
+  showGrid?: boolean;
+  theme?: 'light' | 'dark';
+  zoom?: number;
+  defaultWireColor?: string;
+  defaultWireWidth?: number;
+  defaultWireFerrule?: string;
+  tripDelayMs?: number;
+  speed?: number;
+  soundEnabled?: boolean;
+  buzzerSoundEnabled?: boolean;
+  toggledSwitches?: string[];
+}
 
 export interface ProjectFile {
   version: string;
   name: string;
   components: CanvasComponent[];
   wires: WireSegment[];
+  settings?: ProjectSettings;
   savedAt: string;
 }
 
-export function saveProjectJSON(name: string, components: CanvasComponent[], wires: WireSegment[]) {
+export function saveProjectJSON(
+  name: string,
+  components: CanvasComponent[],
+  wires: WireSegment[],
+  settings?: ProjectSettings,
+) {
   const data: ProjectFile = {
-    version: '1.2.0',
+    version: '1.3.0',
     name,
     components,
     wires,
+    ...(settings ? { settings } : {}),
     savedAt: new Date().toISOString(),
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });

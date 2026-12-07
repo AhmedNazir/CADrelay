@@ -656,9 +656,19 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
 
   loadCircuit: (newComponents, newWires) => {
     get()._pushHistory();
+    const snappedComps = newComponents.map((comp) => snapComponent(clone(comp)));
+    const snappedWires = newWires.map((wire) => snapWire(clone(wire)));
+    const hasAnyFerrule = snappedWires.some((w) => Boolean(w.ferrule));
+    const finalWires = hasAnyFerrule
+      ? snappedWires
+      : applyAutoFerrulesToWires(
+          snappedComps,
+          snappedWires,
+          useUIStore.getState().ferruleStandard,
+        );
     set({
-      components: newComponents.map((comp) => snapComponent(clone(comp))),
-      wires: newWires.map((wire) => snapWire(clone(wire))),
+      components: snappedComps,
+      wires: finalWires,
       selectedIds: [],
       pressedButtons: new Set(),
       toggledSwitches: new Set(),

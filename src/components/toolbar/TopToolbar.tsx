@@ -129,14 +129,79 @@ export const TopToolbar: React.FC = () => {
   const handleOpen = async () => {
     try {
       const data = await loadProjectJSON();
+      const s = data.settings;
+      if (s) {
+        const ui = useUIStore.getState();
+        if (s.ferruleStandard) ui.setFerruleStandard(s.ferruleStandard);
+        if (s.showFerrules !== undefined)
+          ui.setDisplayOption("showFerrules", s.showFerrules);
+        if (s.showSymbolIds !== undefined)
+          ui.setDisplayOption("showSymbolIds", s.showSymbolIds);
+        if (s.showSymbolNames !== undefined)
+          ui.setDisplayOption("showSymbolNames", s.showSymbolNames);
+        if (s.showTerminalNumbers !== undefined)
+          ui.setDisplayOption("showTerminalNumbers", s.showTerminalNumbers);
+        if (s.showJunctionDots !== undefined)
+          ui.setDisplayOption("showJunctionDots", s.showJunctionDots);
+        if (s.showGrid !== undefined)
+          ui.setDisplayOption("showGrid", s.showGrid);
+        if (s.theme && s.theme !== ui.theme) ui.toggleTheme();
+        if (s.zoom !== undefined) ui.setZoom(s.zoom);
+        if (s.defaultWireColor !== undefined)
+          ui.setDefaultWireColor(s.defaultWireColor);
+        if (s.defaultWireWidth !== undefined)
+          ui.setDefaultWireWidth(s.defaultWireWidth);
+        if (s.defaultWireFerrule !== undefined)
+          ui.setDefaultWireFerrule(s.defaultWireFerrule);
+        if (s.soundEnabled !== undefined && s.soundEnabled !== ui.soundEnabled)
+          ui.toggleSound();
+        if (
+          s.buzzerSoundEnabled !== undefined &&
+          s.buzzerSoundEnabled !== ui.buzzerSoundEnabled
+        )
+          ui.toggleBuzzerSound();
+
+        const sim = useSimStore.getState();
+        if (s.tripDelayMs !== undefined) sim.setTripDelayMs(s.tripDelayMs);
+        if (s.speed !== undefined) sim.setSpeed(s.speed);
+      }
+
       useCanvasStore.getState().loadCircuit(data.components, data.wires);
+
+      if (s?.toggledSwitches?.length) {
+        const canvas = useCanvasStore.getState();
+        for (const id of s.toggledSwitches) {
+          canvas.setSwitchState(id, true);
+        }
+      }
     } catch (e) {
       console.error(e);
     }
   };
 
   const handleSave = () => {
-    saveProjectJSON("CADrelay_Circuit", components, wires);
+    const ui = useUIStore.getState();
+    const sim = useSimStore.getState();
+    const canvas = useCanvasStore.getState();
+    saveProjectJSON("CADrelay_Circuit", components, wires, {
+      ferruleStandard: ui.ferruleStandard,
+      showFerrules: ui.showFerrules,
+      showSymbolIds: ui.showSymbolIds,
+      showSymbolNames: ui.showSymbolNames,
+      showTerminalNumbers: ui.showTerminalNumbers,
+      showJunctionDots: ui.showJunctionDots,
+      showGrid: ui.showGrid,
+      theme: ui.theme,
+      zoom: ui.zoom,
+      defaultWireColor: ui.defaultWireColor,
+      defaultWireWidth: ui.defaultWireWidth,
+      defaultWireFerrule: ui.defaultWireFerrule,
+      tripDelayMs: sim.tripDelayMs,
+      speed: sim.speed,
+      soundEnabled: ui.soundEnabled,
+      buzzerSoundEnabled: ui.buzzerSoundEnabled,
+      toggledSwitches: Array.from(canvas.toggledSwitches),
+    });
   };
 
   const handleExportPNG = () => {

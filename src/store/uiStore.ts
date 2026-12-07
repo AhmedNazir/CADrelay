@@ -20,6 +20,7 @@ interface UIState {
   displayModalOpen: boolean;
   defaultWireColor: string; // '' = theme default
   defaultWireWidth: number;
+  defaultWireFerrule: string; // '' = auto-number
   soundEnabled: boolean;
   buzzerSoundEnabled: boolean;
   ferruleStandard: FerruleStandard;
@@ -43,6 +44,7 @@ interface UIState {
   setDisplayModalOpen: (open: boolean) => void;
   setDefaultWireColor: (color: string) => void;
   setDefaultWireWidth: (width: number) => void;
+  setDefaultWireFerrule: (ferrule: string) => void;
   toggleSound: () => void;
   toggleBuzzerSound: () => void;
   setFerruleStandard: (std: FerruleStandard) => void;
@@ -74,6 +76,7 @@ export const useUIStore = create<UIState>((set) => ({
   displayModalOpen: false,
   defaultWireColor: '',
   defaultWireWidth: DEFAULT_WIRE_WIDTH,
+  defaultWireFerrule: '',
   soundEnabled: true,
   buzzerSoundEnabled: true,
   ferruleStandard: 'IEEE',
@@ -107,6 +110,7 @@ export const useUIStore = create<UIState>((set) => ({
   setDisplayModalOpen: (open) => set({ displayModalOpen: open }),
   setDefaultWireColor: (color) => set({ defaultWireColor: color }),
   setDefaultWireWidth: (width) => set({ defaultWireWidth: Math.max(1, Math.min(12, width)) }),
+  setDefaultWireFerrule: (ferrule) => set({ defaultWireFerrule: ferrule }),
   toggleSound: () => set((s) => ({ soundEnabled: !s.soundEnabled })),
   toggleBuzzerSound: () =>
     set((s) => ({ buzzerSoundEnabled: !s.buzzerSoundEnabled })),

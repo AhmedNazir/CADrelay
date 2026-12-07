@@ -85,6 +85,7 @@ export const SchematicCanvas: React.FC = () => {
     theme,
     defaultWireColor,
     defaultWireWidth,
+    defaultWireFerrule,
     showFerrules,
     showSymbolIds,
     showSymbolNames,
@@ -148,12 +149,16 @@ export const SchematicCanvas: React.FC = () => {
 
       const points = simplifyPolyline(routePoints);
       if (points.length >= 4) {
+        const manualFerrule = defaultWireFerrule.trim();
         addWires([
           {
             id: `wire-${Date.now()}`,
             points,
             ...(defaultWireColor ? { color: defaultWireColor } : {}),
             strokeWidth: defaultWireWidth,
+            ...(manualFerrule
+              ? { ferrule: manualFerrule, ferruleManual: true }
+              : {}),
           },
         ]);
       }
@@ -164,6 +169,7 @@ export const SchematicCanvas: React.FC = () => {
       activeHorizontalFirst,
       addWires,
       defaultWireColor,
+      defaultWireFerrule,
       defaultWireWidth,
       wireRoute,
       wireSegmentOrientations,

@@ -44,6 +44,7 @@ export const PropertiesPanel: React.FC = () => {
     mirrorSelected,
     setButtonState,
     toggleSwitch,
+    autoNumberFerrules,
   } = useCanvasStore();
 
   const {
@@ -51,8 +52,14 @@ export const PropertiesPanel: React.FC = () => {
     activeTool,
     defaultWireColor,
     defaultWireWidth,
+    defaultWireFerrule,
+    ferruleStandard,
+    showFerrules,
     setDefaultWireColor,
     setDefaultWireWidth,
+    setDefaultWireFerrule,
+    setFerruleStandard,
+    toggleFerrules,
   } = useUIStore();
   const {
     simState,
@@ -155,6 +162,57 @@ export const PropertiesPanel: React.FC = () => {
               onColorChange={setDefaultWireColor}
               onWidthChange={setDefaultWireWidth}
             />
+            <Divider />
+            <div className={styles.fieldGroup}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <Label size="small" weight="semibold">
+                  Ferrule Numbering
+                </Label>
+                <Switch
+                  label="Show"
+                  checked={showFerrules}
+                  onChange={toggleFerrules}
+                />
+              </div>
+              <div style={{ display: "flex", gap: 6 }}>
+                <Button
+                  size="small"
+                  appearance={
+                    ferruleStandard === "IEEE" ? "primary" : "secondary"
+                  }
+                  onClick={() => {
+                    setFerruleStandard("IEEE");
+                    autoNumberFerrules("IEEE", false);
+                  }}
+                >
+                  IEEE
+                </Button>
+                <Button
+                  size="small"
+                  appearance={
+                    ferruleStandard === "IEC" ? "primary" : "secondary"
+                  }
+                  onClick={() => {
+                    setFerruleStandard("IEC");
+                    autoNumberFerrules("IEC", false);
+                  }}
+                >
+                  IEC
+                </Button>
+              </div>
+              <Input
+                size="small"
+                placeholder={`Auto (${ferruleStandard}) or enter custom...`}
+                value={defaultWireFerrule}
+                onChange={(_, d) => setDefaultWireFerrule(d.value)}
+              />
+            </div>
           </div>
         </div>
       );
