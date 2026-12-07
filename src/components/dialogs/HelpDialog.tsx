@@ -50,6 +50,10 @@ export const HelpDialog: React.FC = () => {
                 </thead>
                 <tbody>
                   <tr>
+                    <td><kbd>/</kbd> / <kbd>Ctrl + K</kbd></td>
+                    <td>Search Component Symbols</td>
+                  </tr>
+                  <tr>
                     <td><kbd>S</kbd></td>
                     <td>Select & Move Tool</td>
                   </tr>

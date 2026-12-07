@@ -75,7 +75,10 @@ export const HomeTab: React.FC = () => {
               Select
             </ToolbarButton>
           </Tooltip>
-          <Tooltip content="Draw Wire (W) — Auto-orthogonal" relationship="label">
+          <Tooltip
+            content="Draw Wire (W) — Click terminal/wire to start & click target to connect"
+            relationship="label"
+          >
             <ToolbarButton
               icon={<Line24Regular />}
               appearance={activeTool === 'wire' ? 'primary' : 'subtle'}

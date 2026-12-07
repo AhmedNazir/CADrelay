@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Text, Input } from "@fluentui/react-components";
 import { Search16Regular } from "@fluentui/react-icons";
 import { useUIStore } from "../../store/uiStore";
@@ -572,6 +572,40 @@ export const ComponentPalette: React.FC = () => {
   const simState = useSimStore((state) => state.simState);
   const [filter, setFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[role="dialog"]')) return;
+
+      const isSlash =
+        e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const isCtrlK =
+        (e.ctrlKey || e.metaKey) &&
+        (e.key.toLowerCase() === "k" || e.code === "KeyK");
+
+      if (isSlash) {
+        const tag = target?.tagName;
+        if (
+          tag === "INPUT" ||
+          tag === "TEXTAREA" ||
+          tag === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+      }
+
+      if (isSlash || isCtrlK) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
 
   const q = filter.trim().toLowerCase();
 
@@ -584,11 +618,23 @@ export const ComponentPalette: React.FC = () => {
         <div className={styles.filters}>
           <div className={styles.searchRow}>
             <Input
+              ref={searchInputRef}
               className={styles.searchBox}
               size="small"
-              placeholder="Search symbols..."
+              placeholder="Search symbols... (/)"
               contentBefore={<Search16Regular />}
               value={filter}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (filter) {
+                    setFilter("");
+                    setCategoryFilter("ALL");
+                  }
+                  searchInputRef.current?.blur();
+                }
+              }}
               onChange={(_, data) => {
                 setFilter(data.value);
                 if (data.value.trim()) setCategoryFilter("ALL");

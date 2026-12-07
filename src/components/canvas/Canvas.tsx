@@ -34,6 +34,10 @@ export const SchematicCanvas: React.FC = () => {
   const [stageSize, setStageSize] = useState({ width: 800, height: 600 });
   const [offset, setOffset] = useState({ x: 80, y: 80 });
   const [wireRoute, setWireRoute] = useState<[number, number][] | null>(null);
+  const [wireSegmentOrientations, setWireSegmentOrientations] = useState<
+    boolean[]
+  >([]);
+  const [activeHorizontalFirst, setActiveHorizontalFirst] = useState(true);
   const [mouse, setMouse] = useState<[number, number]>([0, 0]);
   const [hoverTerminal, setHoverTerminal] = useState<[number, number] | null>(
     null,
@@ -42,6 +46,14 @@ export const SchematicCanvas: React.FC = () => {
     null,
   );
   const [simTick, setSimTick] = useState(0);
+
+  const wireStateRef = useRef({
+    wireRoute,
+    hoverTerminal,
+    hoverWirePoint,
+    mouse,
+    finishWireAt: (_pt: [number, number]) => {},
+  });
 
   const {
     components,
@@ -56,9 +68,6 @@ export const SchematicCanvas: React.FC = () => {
     moveComponent,
     setButtonState,
     toggleSwitch,
-    rotateSelected,
-    mirrorSelected,
-    duplicateSelected,
   } = useCanvasStore();
 
   const {
@@ -74,9 +83,6 @@ export const SchematicCanvas: React.FC = () => {
     defaultWireWidth,
     setActiveTool,
     setPlacingComponent,
-    rotatePlacing,
-    togglePlacingFlipX,
-    togglePlacingFlipY,
   } = useUIStore();
 
   const {
@@ -106,7 +112,17 @@ export const SchematicCanvas: React.FC = () => {
       for (let i = 0; i + 1 < route.length; i += 1) {
         const [x1, y1] = route[i];
         const [x2, y2] = route[i + 1];
-        const routedPoints = buildOrthogonalPoints(x1, y1, x2, y2);
+        const horizontalFirst =
+          i < wireSegmentOrientations.length
+            ? wireSegmentOrientations[i]
+            : activeHorizontalFirst;
+        const routedPoints = buildOrthogonalPoints(
+          x1,
+          y1,
+          x2,
+          y2,
+          horizontalFirst,
+        );
         for (let p = 0; p + 1 < routedPoints.length; p += 2) {
           const x = routedPoints[p];
           const y = routedPoints[p + 1];
@@ -133,9 +149,38 @@ export const SchematicCanvas: React.FC = () => {
         ]);
       }
       setWireRoute(null);
+      setWireSegmentOrientations([]);
     },
-    [addWires, defaultWireColor, defaultWireWidth, wireRoute],
+    [
+      activeHorizontalFirst,
+      addWires,
+      defaultWireColor,
+      defaultWireWidth,
+      wireRoute,
+      wireSegmentOrientations,
+    ],
   );
+
+  // Keep ref in sync so global keydown handler never goes stale or re-binds on mousemove
+  useEffect(() => {
+    wireStateRef.current = {
+      wireRoute,
+      hoverTerminal,
+      hoverWirePoint,
+      mouse,
+      finishWireAt,
+    };
+  }, [wireRoute, hoverTerminal, hoverWirePoint, mouse, finishWireAt]);
+
+  // Clear in-progress wire if tool changes away from wire
+  useEffect(() => {
+    if (activeTool !== "wire") {
+      setWireRoute(null);
+      setWireSegmentOrientations([]);
+      setHoverTerminal(null);
+      setHoverWirePoint(null);
+    }
+  }, [activeTool]);
 
   // Keep global ref updated
   useEffect(() => {
@@ -167,125 +212,194 @@ export const SchematicCanvas: React.FC = () => {
     return () => ro.disconnect();
   }, []);
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (registered once; reads live store & ref state)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") return;
-
-      if (!isEditing) {
-        setActiveTool("select");
-        setPlacingComponent(null);
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable ||
+        target?.closest?.('[role="dialog"]')
+      ) {
         return;
       }
 
-      if (e.key === "s" || e.key === "S") setActiveTool("select");
-      if (e.key === "w" || e.key === "W") setActiveTool("wire");
-      if (e.key === "r" || e.key === "R") {
-        if (activeTool === "place") {
-          rotatePlacing();
-        } else if (selectedIds.length > 0 && isEditing) {
-          rotateSelected();
-        }
+      const ui = useUIStore.getState();
+      const canvas = useCanvasStore.getState();
+      const sim = useSimStore.getState();
+      const editing = sim.simState === "stopped";
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+      const key = e.key.toLowerCase();
+      const code = e.code;
+
+      if (e.key === "+" || e.key === "=") {
+        ui.setZoom(ui.zoom + 0.1);
+        return;
       }
-      if (e.key === "h" || e.key === "H") {
-        if (activeTool === "place") {
-          togglePlacingFlipX();
-        } else if (selectedIds.length > 0 && isEditing) {
-          mirrorSelected("x");
-        }
+      if (e.key === "-") {
+        ui.setZoom(ui.zoom - 0.1);
+        return;
       }
-      if (e.key === "v" || e.key === "V") {
-        if (activeTool === "place") {
-          togglePlacingFlipY();
-        } else if (selectedIds.length > 0 && isEditing) {
-          mirrorSelected("y");
+
+      if (!editing) {
+        if (e.key === "Escape") {
+          ui.setActiveTool("select");
+          ui.setPlacingComponent(null);
         }
+        return;
       }
-      if (e.ctrlKey && (e.key === "d" || e.key === "D")) {
+
+      if (!hasModifier && (key === "s" || code === "KeyS")) {
         e.preventDefault();
-        if (isEditing) duplicateSelected();
+        ui.setActiveTool("select");
+        return;
       }
-      if (e.ctrlKey && (e.key === "a" || e.key === "A")) {
+      if (!hasModifier && (key === "w" || code === "KeyW")) {
+        e.preventDefault();
+        ui.setActiveTool("wire");
+        return;
+      }
+      if (!hasModifier && (key === "r" || code === "KeyR")) {
+        e.preventDefault();
+        if (ui.activeTool === "place") {
+          ui.rotatePlacing();
+        } else if (canvas.selectedIds.length > 0) {
+          canvas.rotateSelected();
+        }
+        return;
+      }
+      if (!hasModifier && (key === "h" || code === "KeyH")) {
+        e.preventDefault();
+        if (ui.activeTool === "place") {
+          ui.togglePlacingFlipX();
+        } else if (canvas.selectedIds.length > 0) {
+          canvas.mirrorSelected("x");
+        }
+        return;
+      }
+      if (!hasModifier && (key === "v" || code === "KeyV")) {
+        e.preventDefault();
+        if (ui.activeTool === "place") {
+          ui.togglePlacingFlipY();
+        } else if (canvas.selectedIds.length > 0) {
+          canvas.mirrorSelected("y");
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (key === "d" || code === "KeyD")) {
+        e.preventDefault();
+        canvas.duplicateSelected();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && (key === "a" || code === "KeyA")) {
         e.preventDefault();
         const allIds = [
-          ...components.map((c) => c.id),
-          ...wires.map((w) => w.id),
+          ...canvas.components.map((c) => c.id),
+          ...canvas.wires.map((w) => w.id),
         ];
-        setSelected(allIds);
+        canvas.setSelected(allIds);
+        return;
       }
       if (e.key === "Escape") {
-        setWireRoute(null);
-        setPlacingComponent(null);
-        setActiveTool("select");
+        if (ui.activeTool === "wire" && wireStateRef.current.wireRoute) {
+          setWireRoute(null);
+          setWireSegmentOrientations([]);
+        } else {
+          setWireRoute(null);
+          setWireSegmentOrientations([]);
+          ui.setPlacingComponent(null);
+          ui.setActiveTool("select");
+        }
+        return;
       }
-      if (e.key === "Enter" && activeTool === "wire" && wireRoute) {
+      if (
+        e.key === " " &&
+        ui.activeTool === "wire" &&
+        wireStateRef.current.wireRoute
+      ) {
         e.preventDefault();
-        finishWireAt(mouse);
+        setActiveHorizontalFirst((prev) => !prev);
+        return;
       }
-      if ((e.key === "Delete" || e.key === "Backspace") && isEditing) {
-        useCanvasStore.getState().removeSelected();
+      if (
+        e.key === "Enter" &&
+        ui.activeTool === "wire" &&
+        wireStateRef.current.wireRoute
+      ) {
+        e.preventDefault();
+        const {
+          hoverTerminal: ht,
+          hoverWirePoint: hw,
+          mouse: m,
+          finishWireAt: finish,
+        } = wireStateRef.current;
+        finish(ht ?? hw ?? m);
+        return;
       }
-      if (e.ctrlKey && e.key === "z") useCanvasStore.getState().undo();
-      if (e.ctrlKey && (e.key === "y" || e.key === "Z"))
-        useCanvasStore.getState().redo();
-      if (e.key === "+" || e.key === "=")
-        useUIStore.getState().setZoom(zoom + 0.1);
-      if (e.key === "-") useUIStore.getState().setZoom(zoom - 0.1);
+      if (e.key === "Delete" || e.key === "Backspace") {
+        canvas.removeSelected();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (key === "z" || code === "KeyZ")) {
+        e.preventDefault();
+        canvas.undo();
+        return;
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (key === "y" || code === "KeyY" || (e.shiftKey && (key === "z" || code === "KeyZ")))
+      ) {
+        e.preventDefault();
+        canvas.redo();
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [
-    setActiveTool,
-    setPlacingComponent,
-    rotatePlacing,
-    rotateSelected,
-    togglePlacingFlipX,
-    togglePlacingFlipY,
-    mirrorSelected,
-    duplicateSelected,
-    setSelected,
-    selectedIds,
-    activeTool,
-    wireRoute,
-    finishWireAt,
-    mouse,
-    zoom,
-    isEditing,
-    components,
-    wires,
-  ]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   // Coordinate transforms
-  const toWorld = (stageX: number, stageY: number): [number, number] =>
-    snapPoint((stageX - offset.x) / zoom, (stageY - offset.y) / zoom);
-
-  const getPointer = (e: any): [number, number] => {
+  const getRawWorldPointer = (e: any): [number, number] => {
     const pt = e.target.getStage().getPointerPosition();
-    return toWorld(pt.x, pt.y);
+    return [(pt.x - offset.x) / zoom, (pt.y - offset.y) / zoom];
+  };
+
+  const findNearestTerminal = (
+    rawX: number,
+    rawY: number,
+    maxDist = 18,
+  ): [number, number] | null => {
+    let nearest: [number, number] | null = null;
+    let bestDist = maxDist;
+    for (const c of components) {
+      const terms = getComponentTerminals(c);
+      for (const t of terms) {
+        const d = Math.hypot(rawX - t.x, rawY - t.y);
+        if (d < bestDist) {
+          bestDist = d;
+          nearest = [t.x, t.y];
+        }
+      }
+    }
+    return nearest;
   };
 
   // Mouse move handler
   const onMouseMove = (e: any) => {
-    const [wx, wy] = getPointer(e);
+    const [rawX, rawY] = getRawWorldPointer(e);
+    const [wx, wy] = snapPoint(rawX, rawY);
 
-    // Check if near any component terminal for visual snap hint
+    // Check if near any component terminal or wire for magnetic snap
     if (activeTool === "wire") {
-      let nearest: [number, number] | null = null;
-      for (const c of components) {
-        const terms = getComponentTerminals(c);
-        for (const t of terms) {
-          if (Math.hypot(wx - t.x, wy - t.y) < 14) {
-            nearest = [t.x, t.y];
-          }
-        }
-      }
+      const nearest = findNearestTerminal(rawX, rawY);
       setHoverTerminal(nearest);
       if (nearest) {
         setHoverWirePoint(null);
         setMouse(nearest);
       } else {
-        const wireHit = findNearestWireSnap(wx, wy, wires);
+        const wireHit = findNearestWireSnap(rawX, rawY, wires, 14);
         const wirePoint: [number, number] | null = wireHit
           ? [wireHit.x, wireHit.y]
           : null;
@@ -301,10 +415,12 @@ export const SchematicCanvas: React.FC = () => {
 
   // Stage click handler
   const onStageClick = (e: any) => {
+    if (e.evt && e.evt.button !== 0) return;
     if (e.target !== e.target.getStage() && activeTool !== "wire") return;
     if (!isEditing && simState !== "paused") return;
 
-    const [wx, wy] = hoverTerminal ?? getPointer(e);
+    const [rawX, rawY] = getRawWorldPointer(e);
+    const [wx, wy] = snapPoint(rawX, rawY);
 
     // Place new component
     if (activeTool === "place" && placingComponent) {
@@ -328,26 +444,67 @@ export const SchematicCanvas: React.FC = () => {
       return;
     }
 
-    // Click to place route waypoints; finish with Enter or right-click.
+    // Modern wire drawing:
+    // - Click any terminal, wire, or grid point to start.
+    // - Click another terminal or wire point to immediately make contact (no Enter needed).
+    // - Click empty grid space to add an orthogonal corner waypoint; double-click or press Enter to end in empty space.
     if (activeTool === "wire") {
-      const point: [number, number] = hoverTerminal ??
-        hoverWirePoint ?? [wx, wy];
-      setWireRoute((route) => {
-        if (!route) return [point];
-        const last = route[route.length - 1];
-        if (last[0] === point[0] && last[1] === point[1]) return route;
-        return [...route, point];
-      });
+      const snapTarget =
+        findNearestTerminal(rawX, rawY) ??
+        (() => {
+          const hit = findNearestWireSnap(rawX, rawY, wires, 14);
+          return hit ? ([hit.x, hit.y] as [number, number]) : null;
+        })();
+      const point: [number, number] = snapTarget ?? [wx, wy];
+
+      if (!wireRoute) {
+        setWireRoute([point]);
+        setWireSegmentOrientations([]);
+        setActiveHorizontalFirst(true);
+        return;
+      }
+
+      const last = wireRoute[wireRoute.length - 1];
+      const isSameAsLast = last[0] === point[0] && last[1] === point[1];
+      if (isSameAsLast) {
+        if (wireRoute.length >= 2) {
+          finishWireAt(point);
+        }
+        return;
+      }
+
+      if (snapTarget) {
+        finishWireAt(point);
+        return;
+      }
+
+      setWireRoute([...wireRoute, point]);
+      setWireSegmentOrientations((prev) => [...prev, activeHorizontalFirst]);
       return;
     }
 
     if (e.target === e.target.getStage()) setSelected([]);
   };
 
+  const onStageDblClick = (e: any) => {
+    if (activeTool === "wire" && wireRoute && (isEditing || simState === "paused")) {
+      const [rawX, rawY] = getRawWorldPointer(e);
+      const [wx, wy] = snapPoint(rawX, rawY);
+      const snapTarget =
+        findNearestTerminal(rawX, rawY) ??
+        (() => {
+          const hit = findNearestWireSnap(rawX, rawY, wires, 14);
+          return hit ? ([hit.x, hit.y] as [number, number]) : null;
+        })();
+      finishWireAt(snapTarget ?? [wx, wy]);
+    }
+  };
+
   const onRightClick = (e: any) => {
     e.evt.preventDefault();
     if (activeTool === "wire" && wireRoute) {
-      finishWireAt(hoverTerminal ?? hoverWirePoint ?? getPointer(e));
+      setWireRoute(null);
+      setWireSegmentOrientations([]);
       return;
     }
     setPlacingComponent(null);
@@ -427,6 +584,8 @@ export const SchematicCanvas: React.FC = () => {
   return (
     <div
       ref={containerRef}
+      tabIndex={0}
+      onMouseDown={() => containerRef.current?.focus({ preventScroll: true })}
       className={styles.canvasContainer}
       style={{ cursor }}
     >
@@ -440,6 +599,7 @@ export const SchematicCanvas: React.FC = () => {
         scaleY={zoom}
         onMouseMove={onMouseMove}
         onClick={onStageClick}
+        onDblClick={onStageDblClick}
         onContextMenu={onRightClick}
         onWheel={onWheel}
         draggable={activeTool === "select"}
@@ -543,6 +703,7 @@ export const SchematicCanvas: React.FC = () => {
                     point[1],
                     wireRoute[index + 1][0],
                     wireRoute[index + 1][1],
+                    wireSegmentOrientations[index] ?? true,
                   )}
                   stroke={defaultWireColor || SEL_COLOR}
                   strokeWidth={defaultWireWidth}
@@ -557,6 +718,7 @@ export const SchematicCanvas: React.FC = () => {
                   wireRoute[wireRoute.length - 1][1],
                   mouse[0],
                   mouse[1],
+                  activeHorizontalFirst,
                 )}
                 stroke={defaultWireColor || SEL_COLOR}
                 strokeWidth={defaultWireWidth}
@@ -564,28 +726,45 @@ export const SchematicCanvas: React.FC = () => {
                 lineCap="round"
                 listening={false}
               />
-              <Circle
-                x={wireRoute[0][0]}
-                y={wireRoute[0][1]}
-                radius={4}
-                fill={SEL_COLOR}
-                listening={false}
-              />
+              {wireRoute.map((pt, idx) => (
+                <Circle
+                  key={`route-pt-${idx}`}
+                  x={pt[0]}
+                  y={pt[1]}
+                  radius={idx === 0 ? 4.5 : 3}
+                  fill={SEL_COLOR}
+                  listening={false}
+                />
+              ))}
             </>
           )}
 
-          {/* Terminal Snap Highlight */}
-          {(hoverTerminal || hoverWirePoint) && activeTool === "wire" && (
-            <Circle
-              x={(hoverTerminal ?? hoverWirePoint)![0]}
-              y={(hoverTerminal ?? hoverWirePoint)![1]}
-              radius={6}
-              stroke={SEL_COLOR}
-              strokeWidth={2}
-              fill={SEL_COLOR + "30"}
-              listening={false}
-            />
-          )}
+          {/* Terminal / Wire Snap Highlight */}
+          {(hoverTerminal || hoverWirePoint) &&
+            activeTool === "wire" &&
+            (() => {
+              const snapPt = (hoverTerminal ?? hoverWirePoint)!;
+              const isContactTarget =
+                !!wireRoute &&
+                (wireRoute[0][0] !== snapPt[0] ||
+                  wireRoute[0][1] !== snapPt[1]);
+              const ringColor = isContactTarget ? "#00c853" : SEL_COLOR;
+              return (
+                <Group listening={false}>
+                  <Circle
+                    x={snapPt[0]}
+                    y={snapPt[1]}
+                    radius={7}
+                    stroke={ringColor}
+                    strokeWidth={2}
+                    fill={ringColor + "30"}
+                  />
+                  {isContactTarget && (
+                    <Circle x={snapPt[0]} y={snapPt[1]} radius={3} fill={ringColor} />
+                  )}
+                </Group>
+              );
+            })()}
 
           {/* Electrical Components */}
           {components.map((comp) => (

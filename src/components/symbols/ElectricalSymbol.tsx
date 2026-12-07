@@ -2693,9 +2693,10 @@ export const ElectricalSymbol: React.FC<Props> = ({
       scaleX={fx}
       scaleY={fy}
       offset={{ x: SYMBOL_W / 2, y: SYMBOL_H / 2 }}
-      draggable={simState === "stopped"}
+      draggable={simState === "stopped" && !isWireTool}
       onClick={handleClick}
       onContextMenu={(e) => {
+        if (isWireTool && !isSimRunning) return;
         e.evt.preventDefault();
         e.cancelBubble = true;
         onContextMenu?.();
@@ -2735,18 +2736,23 @@ export const ElectricalSymbol: React.FC<Props> = ({
       onMouseEnter={(e) => {
         const container = e.target.getStage()?.container();
         if (container)
-          container.style.cursor = isSimRunning
-            ? isInteractive && interactionsDisabled
-              ? "not-allowed"
-              : "pointer"
-            : isInteractive
-              ? "pointer"
-              : "grab";
+          container.style.cursor =
+            isWireTool && !isSimRunning
+              ? "crosshair"
+              : isSimRunning
+                ? isInteractive && interactionsDisabled
+                  ? "not-allowed"
+                  : "pointer"
+                : isInteractive
+                  ? "pointer"
+                  : "grab";
       }}
       onMouseLeave={(e) => {
         if (isMomentaryButton) releaseMomentaryButton();
         const container = e.target.getStage()?.container();
-        if (container) container.style.cursor = "default";
+        if (container)
+          container.style.cursor =
+            isWireTool && !isSimRunning ? "crosshair" : "default";
       }}
     >
       {/* Selection outline */}
@@ -2789,8 +2795,16 @@ export const ElectricalSymbol: React.FC<Props> = ({
               key={`pin-${idx}`}
               x={40 + t.x}
               y={20 + t.y}
-              radius={2.2}
-              fill={isDark ? "#58a6ff80" : "#0969da80"}
+              radius={isWireTool ? 3.2 : 2.2}
+              fill={
+                isWireTool
+                  ? isDark
+                    ? "#58a6ffc0"
+                    : "#0969dac0"
+                  : isDark
+                    ? "#58a6ff80"
+                    : "#0969da80"
+              }
               listening={false}
             />
           ),

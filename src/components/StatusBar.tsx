@@ -78,7 +78,9 @@ export const StatusBar: React.FC = () => {
       <div className={styles.right}>
         <Text size={100}>Zoom: {Math.round(zoom * 100)}%</Text>
         <Text size={100}>
-          S: Select • W: Wire • R: Rotate • Del: Delete • Ctrl+Z: Undo
+          {activeTool === "wire"
+            ? "Click terminal/wire to connect • Click grid for corner • Space: Flip bend • Esc: Cancel"
+            : "S: Select • W: Wire • R: Rotate • Del: Delete • Ctrl+Z: Undo"}
         </Text>
       </div>
     </div>
